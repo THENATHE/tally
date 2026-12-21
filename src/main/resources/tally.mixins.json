@@ -1,0 +1,14 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "com.thenathe.tally.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "mixins": [
+        "BlockEntityMixin",
+        "CopperGolemAiMixin",
+        "SignBlockEntityMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

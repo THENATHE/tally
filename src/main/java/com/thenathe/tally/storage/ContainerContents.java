@@ -1,0 +1,42 @@
+package com.thenathe.tally.storage;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/** What one container block held when it was last read. */
+final class ContainerContents {
+    static final ContainerContents NONE = new ContainerContents();
+
+    /** How many of one kind of stack there are, and how many more fit on top of the stacks already there. */
+    record Amount(int count, int roomOnStacks, int maxStackSize) {
+        Amount plus(Amount other) {
+            return new Amount(count + other.count, roomOnStacks + other.roomOnStacks, maxStackSize);
+        }
+    }
+
+    final Map<StackKey, Amount> amounts = new LinkedHashMap<>();
+    final Set<Item> items = new HashSet<>();
+    int emptySlots;
+
+    static ContainerContents read(Container container) {
+        ContainerContents contents = new ContainerContents();
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack stack = container.getItem(slot);
+            if (stack.isEmpty()) {
+                contents.emptySlots++;
+                continue;
+            }
+            int maxStackSize = container.getMaxStackSize(stack);
+            Amount amount = new Amount(stack.getCount(), Math.max(0, maxStackSize - stack.getCount()), maxStackSize);
+            StackKey key = StackKey.of(stack);
+            contents.amounts.merge(key, amount, Amount::plus);
+            contents.items.add(key.sortingItem());
+        }
+        return contents;
+    }
+}

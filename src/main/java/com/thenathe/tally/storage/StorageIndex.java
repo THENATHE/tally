@@ -1,0 +1,471 @@
+package com.thenathe.tally.storage;
+
+import com.thenathe.tally.Tally;
+import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.rules.ChestRule;
+import com.thenathe.tally.rules.LineStatus;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.Set;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+
+/**
+ * What every loaded chest in a level holds and what its signs say: the memory all golems share.
+ *
+ * <p>Nothing here scans the world. Block entity events add and remove entries, a hook on
+ * {@link BlockEntity#setChanged()} marks them stale, and stale entries are read again when a golem next asks, within
+ * a budget per tick. Each change also raises the revision of its chunk, which lets an idle golem tell with a few map
+ * lookups that nothing happened near it.
+ */
+public final class StorageIndex {
+    /** Chests and signs read again in one tick, over all golems. */
+    private static final int REFRESHES_PER_TICK = 256;
+    private static final int SIGNS_RESTYLED_PER_TICK = 64;
+
+    private static final class ChunkEntries {
+        final Map<BlockPos, StorageCell> cells = new LinkedHashMap<>();
+        final Map<BlockPos, SignEntry> signs = new HashMap<>();
+        long revision;
+    }
+
+    private final ServerLevel level;
+    private final Long2ObjectOpenHashMap<ChunkEntries> chunks = new Long2ObjectOpenHashMap<>();
+    private final Map<BlockPos, Set<SignEntry>> signsByBlock = new HashMap<>();
+    private final Claims claims = new Claims();
+    /** Signs whose colours may be out of date. A set, so a sign waits in line only once. */
+    private final Set<SignEntry> signsToRestyle = new LinkedHashSet<>();
+    private long revision = 1;
+    private int refreshesLeft = REFRESHES_PER_TICK;
+    private long totalRefreshes;
+    private long totalPlans;
+
+    public StorageIndex(ServerLevel level) {
+        this.level = level;
+    }
+
+    public Claims claims() {
+        return claims;
+    }
+
+    // ---- keeping up with the world ---------------------------------------------------------------------------
+
+    public void chunkLoaded(LevelChunk chunk) {
+        ChunkEntries entries = new ChunkEntries();
+        entries.revision = ++revision;
+        chunks.put(chunk.getPos().pack(), entries);
+        chunk.getBlockEntities().values().forEach(this::added);
+        restyleSignsAlongBorder(chunk.getPos());
+    }
+
+    public void chunkUnloaded(ChunkPos pos) {
+        ChunkEntries entries = chunks.get(pos.pack());
+        if (entries != null) {
+            List.copyOf(entries.signs.values()).forEach(sign -> removed(sign.blockEntity));
+            chunks.remove(pos.pack());
+            revision++;
+        }
+    }
+
+    /** Ignored until the chunk itself has loaded; {@link #chunkLoaded} picks up everything that came with it. */
+    public void added(BlockEntity blockEntity) {
+        ChunkEntries entries = entriesAt(blockEntity.getBlockPos());
+        if (entries == null) {
+            return;
+        }
+        if (blockEntity instanceof ChestBlockEntity || blockEntity instanceof BarrelBlockEntity) {
+            StorageCell cell = new StorageCell((BaseContainerBlockEntity) blockEntity);
+            cell.contentsChanged(level.getGameTime(), 0);
+            entries.cells.put(cell.pos, cell);
+            storageChanged(cell.pos);
+            restyleSignsOn(cell);
+        } else if (blockEntity instanceof SignBlockEntity sign) {
+            SignEntry entry = new SignEntry(sign);
+            SignEntry previous = entries.signs.put(entry.pos, entry);
+            if (previous != null) {
+                detach(previous);
+            }
+            attach(entry);
+        }
+    }
+
+    public void removed(BlockEntity blockEntity) {
+        ChunkEntries entries = entriesAt(blockEntity.getBlockPos());
+        if (entries == null) {
+            return;
+        }
+        // A replaced block entity can be reported after its successor was added, so only an exact match goes.
+        StorageCell cell = entries.cells.get(blockEntity.getBlockPos());
+        if (cell != null && cell.blockEntity == blockEntity) {
+            entries.cells.remove(cell.pos);
+            storageChanged(cell.pos);
+            restyleSignsOn(cell);
+        }
+        SignEntry sign = entries.signs.get(blockEntity.getBlockPos());
+        if (sign != null && sign.blockEntity == blockEntity) {
+            entries.signs.remove(sign.pos);
+            signsToRestyle.remove(sign);
+            detach(sign);
+        }
+    }
+
+    /** Called for every {@code setChanged()}: contents, sign text, lock or name. */
+    public void changed(BlockEntity blockEntity) {
+        ChunkEntries entries = entriesAt(blockEntity.getBlockPos());
+        if (entries == null) {
+            return;
+        }
+        if (blockEntity instanceof SignBlockEntity) {
+            SignEntry sign = entries.signs.get(blockEntity.getBlockPos());
+            if (sign != null) {
+                sign.textChanged();
+                signChanged(sign);
+            }
+            return;
+        }
+        StorageCell cell = entries.cells.get(blockEntity.getBlockPos());
+        if (cell != null) {
+            cell.contentsChanged(level.getGameTime(), TallyConfig.get().settleTicks);
+            entries.revision = ++revision;
+            if (cell.usabilityChanged()) {
+                restyleSignsOn(cell);
+            }
+        }
+    }
+
+    /** The block changed but kept its block entity: chests joining or parting, copper ageing, signs turning. */
+    public void stateChanged(BlockEntity blockEntity) {
+        ChunkEntries entries = entriesAt(blockEntity.getBlockPos());
+        if (entries == null) {
+            return;
+        }
+        StorageCell cell = entries.cells.get(blockEntity.getBlockPos());
+        if (cell != null) {
+            restyleSignsOn(cell);
+            cell.readState();
+            storageChanged(cell.pos);
+            restyleSignsOn(cell);
+        }
+        SignEntry sign = entries.signs.get(blockEntity.getBlockPos());
+        if (sign != null) {
+            detach(sign);
+            sign.readState();
+            attach(sign);
+        }
+    }
+
+    /** Settings, aliases or tags changed: every rule may mean something else now. */
+    public void rulesChanged() {
+        revision++;
+        for (ChunkEntries entries : chunks.values()) {
+            entries.revision = revision;
+            entries.cells.values().forEach(StorageCell::readState);
+            for (SignEntry sign : entries.signs.values()) {
+                if (sign.shown != null && !sign.shown.equals(SignLines.PLAIN)) {
+                    sign.shown = SignLines.OUTDATED;
+                }
+                signsToRestyle.add(sign);
+            }
+        }
+    }
+
+    /** Makes golems nearby look at their plans again. */
+    public void storageChanged(BlockPos pos) {
+        ChunkEntries entries = entriesAt(pos);
+        if (entries != null) {
+            entries.revision = ++revision;
+        }
+    }
+
+    private void attach(SignEntry sign) {
+        for (BlockPos block : sign.attachedTo) {
+            signsByBlock.computeIfAbsent(block, unused -> new LinkedHashSet<>()).add(sign);
+        }
+        signChanged(sign);
+    }
+
+    private void detach(SignEntry sign) {
+        for (BlockPos block : sign.attachedTo) {
+            Set<SignEntry> signs = signsByBlock.get(block);
+            if (signs != null) {
+                signs.remove(sign);
+                if (signs.isEmpty()) {
+                    signsByBlock.remove(block);
+                }
+            }
+            storageChanged(block);
+        }
+    }
+
+    private void signChanged(SignEntry sign) {
+        sign.attachedTo.forEach(this::storageChanged);
+        signsToRestyle.add(sign);
+    }
+
+    private ChunkEntries entriesAt(BlockPos pos) {
+        return chunks.get(ChunkPos.pack(pos));
+    }
+
+    private StorageCell cellAt(BlockPos pos) {
+        ChunkEntries entries = entriesAt(pos);
+        return entries == null ? null : entries.cells.get(pos);
+    }
+
+    // ---- once a tick -----------------------------------------------------------------------------------------
+
+    public void tick() {
+        refreshesLeft = REFRESHES_PER_TICK;
+        if (claims.expire(level.getGameTime())) {
+            // A claim that ran out frees its items without any chest changing.
+            revision++;
+            chunks.values().forEach(entries -> entries.revision = revision);
+        }
+        if (!signsToRestyle.isEmpty()) {
+            restyleSigns();
+        }
+    }
+
+    // ---- what golems ask -------------------------------------------------------------------------------------
+
+    public long revision() {
+        return revision;
+    }
+
+    /** The newest change in the chunks within {@code radius} blocks. */
+    public long revisionNear(BlockPos center, int radius) {
+        long newest = 0;
+        for (ChunkEntries entries : chunksNear(center, radius)) {
+            newest = Math.max(newest, entries.revision);
+        }
+        return newest;
+    }
+
+    private List<ChunkEntries> chunksNear(BlockPos center, int radius) {
+        List<ChunkEntries> near = new ArrayList<>();
+        int maxX = SectionPos.blockToSectionCoord(center.getX() + radius);
+        int maxZ = SectionPos.blockToSectionCoord(center.getZ() + radius);
+        for (int x = SectionPos.blockToSectionCoord(center.getX() - radius); x <= maxX; x++) {
+            for (int z = SectionPos.blockToSectionCoord(center.getZ() - radius); z <= maxZ; z++) {
+                ChunkEntries entries = chunks.get(ChunkPos.pack(x, z));
+                if (entries != null) {
+                    near.add(entries);
+                }
+            }
+        }
+        return near;
+    }
+
+    /**
+     * Every chest golems may use within the box around {@code center}, or null if this tick's budget for reading
+     * chests again ran out first; the next tick carries on where this one stopped.
+     */
+    public List<Storage> near(BlockPos center, int horizontalRadius, int verticalRadius) {
+        totalPlans++;
+        List<Storage> found = new ArrayList<>();
+        Set<BlockPos> seen = new HashSet<>();
+        for (ChunkEntries entries : chunksNear(center, horizontalRadius)) {
+            for (StorageCell cell : entries.cells.values()) {
+                if (cell.kind() == StorageCell.Kind.OTHER || !isWithin(cell.pos, center, horizontalRadius, verticalRadius)) {
+                    continue;
+                }
+                if (refreshesLeft <= 0 && isStale(cell)) {
+                    return null;
+                }
+                Storage storage = storageOf(cell);
+                if (storage != null && seen.add(storage.pos())) {
+                    found.add(storage);
+                }
+            }
+        }
+        return found;
+    }
+
+    private static boolean isWithin(BlockPos pos, BlockPos center, int horizontalRadius, int verticalRadius) {
+        return Math.abs(pos.getX() - center.getX()) <= horizontalRadius
+                && Math.abs(pos.getZ() - center.getZ()) <= horizontalRadius
+                && Math.abs(pos.getY() - center.getY()) <= verticalRadius;
+    }
+
+    private boolean isStale(StorageCell cell) {
+        StorageCell other = cell.otherHalf() == null ? null : cellAt(cell.otherHalf());
+        return cell.isStale() || other != null && other.isStale();
+    }
+
+    /** The chest at a block, up to date, or null if there is none golems can use. */
+    public Storage at(BlockPos pos) {
+        StorageCell cell = cellAt(pos);
+        return cell == null || cell.kind() == StorageCell.Kind.OTHER ? null : storageOf(cell);
+    }
+
+    private Storage storageOf(StorageCell cell) {
+        StorageCell other = null;
+        if (cell.otherHalf() != null) {
+            other = cellAt(cell.otherHalf());
+            if (other == null || !cell.pos.equals(other.otherHalf())) {
+                return null;
+            }
+        }
+        if (!isSettled(cell) || other != null && !isSettled(other)) {
+            return null;
+        }
+        refreshIfStale(cell);
+        if (other != null) {
+            refreshIfStale(other);
+        }
+        if (!cell.isUsable() || other != null && !other.isUsable()) {
+            return null;
+        }
+        boolean cellFirst = other == null || cell.pos.compareTo(other.pos) < 0;
+        ChestRule<Item> rule = ruleFor(cell, other);
+        return cellFirst ? new Storage(cell, other, rule) : new Storage(other, cell, rule);
+    }
+
+    private void refreshIfStale(StorageCell cell) {
+        if (cell.isStale()) {
+            cell.refresh();
+            refreshesLeft--;
+            totalRefreshes++;
+        }
+    }
+
+    /**
+     * Whether every chunk next to the block is in the index. A chest on the edge of the loaded area may have its sign
+     * in a chunk that isn't loaded yet, and filling it as if it had none would undo the player's sorting.
+     */
+    private boolean isSettled(StorageCell cell) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            if (entriesAt(cell.pos.relative(direction)) == null) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private ChestRule<Item> ruleFor(StorageCell cell, StorageCell other) {
+        if (!TallyConfig.get().signRules) {
+            return null;
+        }
+        List<String> lines = new ArrayList<>();
+        for (SignEntry sign : signsOn(cell, other)) {
+            lines.addAll(sign.lines());
+        }
+        if (lines.isEmpty()) {
+            return null;
+        }
+        ChestRule<Item> rule = Tally.rules().rule(lines);
+        return rule.isRule() ? rule : null;
+    }
+
+    private Set<SignEntry> signsOn(StorageCell cell, StorageCell other) {
+        Set<SignEntry> signs = new LinkedHashSet<>(signsByBlock.getOrDefault(cell.pos, Set.of()));
+        if (other != null) {
+            signs.addAll(signsByBlock.getOrDefault(other.pos, Set.of()));
+        }
+        return signs;
+    }
+
+    /** The first chest golems sort into that this sign is attached to, or null. */
+    public Storage destinationOf(SignBlockEntity sign) {
+        for (BlockPos block : SignAttachment.attachedTo(sign.getBlockState(), sign.getBlockPos())) {
+            Storage storage = at(block);
+            if (storage != null && storage.isDestination()) {
+                return storage;
+            }
+        }
+        return null;
+    }
+
+    // ---- sign colours ----------------------------------------------------------------------------------------
+
+    /**
+     * How the sign's lines should look to players right now. Called whenever the sign is about to be sent to
+     * somebody, and remembered so that a later change can be sent too.
+     */
+    public SignLines showing(SignBlockEntity blockEntity) {
+        ChunkEntries entries = entriesAt(blockEntity.getBlockPos());
+        SignEntry sign = entries == null ? null : entries.signs.get(blockEntity.getBlockPos());
+        if (sign == null || sign.blockEntity != blockEntity) {
+            return SignLines.PLAIN;
+        }
+        sign.shown = linesOf(sign);
+        return sign.shown;
+    }
+
+    private SignLines linesOf(SignEntry sign) {
+        TallyConfig config = TallyConfig.get();
+        if (!config.enabled || !config.signRules || !config.signColors || destinationOf(sign.blockEntity) == null) {
+            return SignLines.PLAIN;
+        }
+        ChestRule<Item> rule = Tally.rules().rule(sign.lines());
+        return rule.isRule() ? new SignLines(rule.statuses()) : SignLines.PLAIN;
+    }
+
+    private void restyleSigns() {
+        Queue<SignEntry> batch = new ArrayDeque<>();
+        for (SignEntry sign : signsToRestyle) {
+            if (batch.size() == SIGNS_RESTYLED_PER_TICK) {
+                break;
+            }
+            batch.add(sign);
+        }
+        for (SignEntry sign : batch) {
+            signsToRestyle.remove(sign);
+            if (sign.shown != null && !sign.shown.equals(linesOf(sign))) {
+                BlockState state = sign.blockEntity.getBlockState();
+                level.sendBlockUpdated(sign.pos, state, state, 2);
+            }
+        }
+    }
+
+    private void restyleSignsOn(StorageCell cell) {
+        signsToRestyle.addAll(signsByBlock.getOrDefault(cell.pos, Set.of()));
+        if (cell.otherHalf() != null) {
+            signsToRestyle.addAll(signsByBlock.getOrDefault(cell.otherHalf(), Set.of()));
+        }
+    }
+
+    /** Signs and chests next to a chunk that just loaded may only now be known completely. */
+    private void restyleSignsAlongBorder(ChunkPos pos) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            ChunkEntries neighbour = chunks.get(ChunkPos.pack(pos.x() + direction.getStepX(), pos.z() + direction.getStepZ()));
+            if (neighbour != null) {
+                signsToRestyle.addAll(neighbour.signs.values());
+            }
+        }
+    }
+
+    // ---- statistics ------------------------------------------------------------------------------------------
+
+    /** Numbers for {@code /tally info}. */
+    public record Statistics(int chunks, int containers, int signs, int claims, long plans, long refreshes) {
+    }
+
+    public Statistics statistics() {
+        int containers = 0;
+        int signs = 0;
+        for (ChunkEntries entries : chunks.values()) {
+            containers += entries.cells.size();
+            signs += entries.signs.size();
+        }
+        return new Statistics(chunks.size(), containers, signs, claims.size(), totalPlans, totalRefreshes);
+    }
+}

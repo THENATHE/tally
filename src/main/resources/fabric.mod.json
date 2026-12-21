@@ -1,0 +1,24 @@
+{
+    "schemaVersion": 1,
+    "id": "tally",
+    "version": "${version}",
+    "name": "Tally",
+    "description": "Copper golems that know what is in every chest: whole stacks, sorting rules on signs, higher reach and no opening chests just to look. Works on the server alone with vanilla clients; on the client it adds an optional sign helper.",
+    "authors": ["THENATHE"],
+    "license": "MIT",
+    "environment": "*",
+    "entrypoints": {
+        "main": ["com.thenathe.tally.Tally"],
+        "client": ["com.thenathe.tally.client.TallyClient"]
+    },
+    "mixins": [
+        "tally.mixins.json",
+        { "config": "tally.client.mixins.json", "environment": "client" }
+    ],
+    "depends": {
+        "fabricloader": ">=0.20.1",
+        "fabric-api": ">=0.169.2",
+        "minecraft": ">=26.4 <26.5",
+        "java": ">=25"
+    }
+}

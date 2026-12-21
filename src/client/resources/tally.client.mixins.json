@@ -1,0 +1,12 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "com.thenathe.tally.client.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "AbstractSignEditScreenAccessor"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

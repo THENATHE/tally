@@ -1,0 +1,146 @@
+package com.thenathe.tally.rules;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** Suggests how a half-typed sign line could go on. */
+public final class RuleCompletions<T> {
+    /**
+     * @param line    the whole line once the suggestion is taken
+     * @param matches how many items the line then matches
+     */
+    public record Completion(String line, int matches) {
+    }
+
+    private final RuleCompiler<T> compiler;
+    private final ItemVocabulary<T> vocabulary;
+
+    public RuleCompletions(RuleCompiler<T> compiler) {
+        this.compiler = compiler;
+        this.vocabulary = compiler.vocabulary();
+    }
+
+    /** At most {@code limit} suggestions, the most useful first. An empty line has none. */
+    public List<Completion> complete(String line, int limit) {
+        int comma = line.lastIndexOf(',') + 1;
+        int start = comma;
+        while (start < line.length() && (Character.isWhitespace(line.charAt(start)) || "-!".indexOf(line.charAt(start)) >= 0)) {
+            start++;
+        }
+        String before = line.substring(0, start);
+        String rule = line.substring(start);
+        if (rule.isEmpty() || rule.startsWith("=") || rule.startsWith("\"") || rule.contains("*")) {
+            return List.of();
+        }
+
+        int termStart = rule.lastIndexOf(' ') + 1;
+        String earlierTerms = rule.substring(0, termStart);
+        String term = rule.substring(termStart);
+        String mark = !term.isEmpty() && "-!".indexOf(term.charAt(0)) >= 0 ? term.substring(0, 1) : "";
+        String partial = term.substring(mark.length()).toLowerCase(Locale.ROOT);
+
+        Set<String> endings = new LinkedHashSet<>();
+        if (partial.startsWith("#")) {
+            endings.addAll(tagsStartingWith(partial.substring(1)));
+        } else if (partial.contains("_") || partial.contains(":")) {
+            endings.addAll(idsStartingWith(partial));
+        } else {
+            endings.addAll(wordsStartingWith(partial, earlierTerms));
+        }
+
+        Map<String, Completion> completions = new LinkedHashMap<>();
+        for (String ending : endings) {
+            addCompletion(completions, before, earlierTerms + mark + ending, line);
+            if (completions.size() >= limit) {
+                return List.copyOf(completions.values());
+            }
+        }
+        for (String name : namesStartingWith(rule)) {
+            addCompletion(completions, before, name, line);
+            if (completions.size() >= limit) {
+                break;
+            }
+        }
+        return List.copyOf(completions.values());
+    }
+
+    private void addCompletion(Map<String, Completion> completions, String before, String rule, String typed) {
+        String line = before + rule;
+        int matches = compiler.matches(rule).size();
+        if (matches > 0 && !line.equalsIgnoreCase(typed)) {
+            completions.putIfAbsent(line, new Completion(line, matches));
+        }
+    }
+
+    private List<String> tagsStartingWith(String partial) {
+        Set<String> tags = new LinkedHashSet<>();
+        for (String id : vocabulary.tagIds()) {
+            String path = id.substring(id.indexOf(':') + 1);
+            if (path.startsWith(partial)) {
+                tags.add("#" + path);
+            } else if (partial.contains(":") && id.startsWith(partial)) {
+                tags.add("#" + id);
+            }
+        }
+        return tags.stream().sorted(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder())).toList();
+    }
+
+    private List<String> idsStartingWith(String partial) {
+        List<String> ids = new ArrayList<>();
+        for (ItemVocabulary.Entry<T> entry : vocabulary.entries()) {
+            if (entry.path().startsWith(partial)) {
+                ids.add(entry.path());
+            } else if ((entry.namespace() + ":" + entry.path()).startsWith(partial)) {
+                ids.add(entry.namespace() + ":" + entry.path());
+            }
+        }
+        ids.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
+        return ids;
+    }
+
+    /** Aliases and item words, limited to items that fit the terms before; the words that cover the most come first. */
+    private List<String> wordsStartingWith(String partial, String earlierTerms) {
+        boolean firstWord = earlierTerms.isBlank();
+        Set<T> items = firstWord ? vocabulary.all() : compiler.matches(earlierTerms);
+        List<String> earlierWords = Words.split(earlierTerms);
+        Map<String, Integer> uses = new HashMap<>();
+        for (T item : items) {
+            for (String word : vocabulary.entry(item).idWords()) {
+                if (word.startsWith(partial) && earlierWords.stream().noneMatch(earlier -> Words.same(earlier, word))) {
+                    uses.merge(word, 1, Integer::sum);
+                }
+            }
+        }
+        List<String> words = new ArrayList<>();
+        if (firstWord) {
+            compiler.aliasNames().stream().filter(alias -> alias.startsWith(partial)).sorted().forEach(words::add);
+        }
+        uses.entrySet().stream()
+                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
+                .forEach(entry -> words.add(entry.getKey()));
+        return words;
+    }
+
+    private List<String> namesStartingWith(String rule) {
+        String typed = String.join(" ", Words.split(rule));
+        if (typed.isEmpty()) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        for (ItemVocabulary.Entry<T> entry : vocabulary.entries()) {
+            String name = String.join(" ", entry.idWords());
+            if (name.startsWith(typed)) {
+                names.add(name);
+            }
+        }
+        names.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
+        return names;
+    }
+}

@@ -1,0 +1,127 @@
+plugins { id 'net.fabricmc.fabric-loom' version '1.19.7' }
+
+version = project.mod_version
+group = 'com.thenathe'
+base { archivesName = 'tally' }
+
+repositories {
+    mavenCentral()
+}
+
+loom {
+    // Client code lives in src/client and is never on the classpath of the common code, so a dedicated server
+    // cannot reach it by accident.
+    splitEnvironmentSourceSets()
+    mods {
+        tally {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+}
+
+dependencies {
+    minecraft 'com.mojang:minecraft:26.4'
+    implementation 'net.fabricmc:fabric-loader:0.20.1'
+    implementation 'net.fabricmc.fabric-api:fabric-api:0.169.2+26.4'
+
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') { expand(version: project.version) }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+    options.compilerArgs << '-Xlint:deprecation'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+    from('LICENSE')
+}
+
+test {
+    useJUnitPlatform()
+    maxHeapSize = '1G'
+}
+
+// Development-only server game tests, never released: ./gradlew runGameTest. Kept out of `check` so ordinary
+// builds never start a server.
+sourceSets {
+    gametest {
+        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
+        runtimeClasspath += output + sourceSets.main.runtimeClasspath
+    }
+}
+
+loom {
+    runs {
+        gameTest {
+            server()
+            name = 'Game Test'
+            source sourceSets.gametest
+            property 'fabric-api.gametest'
+            property 'fabric-api.gametest.report-file', "${project.layout.buildDirectory.get()}/gametest/report.xml"
+            runDir 'build/run/gameTest'
+            vmArg '-Xmx2G'
+        }
+    }
+}
+
+tasks.named('runGameTest') {
+    doFirst {
+        def runDir = file('build/run/gameTest')
+        runDir.mkdirs()
+        new File(runDir, 'eula.txt').text = 'eula=true\n'
+        delete file('build/run/gameTest/world'), file('build/run/gameTest/config/tally.json')
+    }
+}
+
+// Development-only QA driver for a modded test client (scripted joins, sign editing and screenshots). Never released.
+sourceSets {
+    clientqa {
+        compileClasspath += sourceSets.client.compileClasspath
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+dependencies {
+    clientqaImplementation 'net.fabricmc.fabric-api:fabric-client-gametest-api-v1:6.0.24+fae1020ba2'
+}
+
+tasks.register('clientqaJar', Jar) {
+    dependsOn tasks.named('clientqaClasses')
+    archiveBaseName = 'tally-clientqa'
+    archiveVersion = '1'
+    destinationDirectory = layout.buildDirectory.dir('qa')
+    from sourceSets.clientqa.output
+}
+
+// What qa/run_client.py launches: Minecraft, its libraries and Fabric API from this build's caches, the QA driver
+// and the built Tally jar. qa/run_vanilla_client.py takes only the plain Minecraft libraries from the same file.
+tasks.register('qaClientLaunch') {
+    dependsOn tasks.named('clientqaJar'), tasks.named('jar'), tasks.named('downloadAssets')
+    def launchFile = layout.buildDirectory.file('qa/client-launch.json')
+    outputs.file launchFile
+    outputs.upToDateWhen { false }
+    doLast {
+        def ownOutput = sourceSets.main.output.files + sourceSets.client.output.files
+        def classpath = [tasks.named('clientqaJar').get().archiveFile.get().asFile]
+        classpath += sourceSets.client.runtimeClasspath.files.findAll { !ownOutput.contains(it) && it.exists() }
+        classpath += configurations.clientqaRuntimeClasspath.files.findAll { it.name.startsWith('fabric-client-gametest-api') }
+        def launch = [classpath: classpath.collect { it.absolutePath }.unique(),
+                      tally: tasks.named('jar').get().archiveFile.get().asFile.absolutePath]
+        launchFile.get().asFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(launch))
+    }
+}
