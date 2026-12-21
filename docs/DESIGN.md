@@ -1,0 +1,112 @@
+# How Tally works
+
+Everything about golems runs on the server. The client source set holds the sign helper and nothing else.
+
+## The index
+
+`StorageIndex`, one per level, holds every loaded chest, copper chest, barrel and sign, grouped by chunk. It lives in
+memory only and is built from what the game loads, so there is nothing to save, migrate or clean up.
+
+Nothing scans the world or polls containers. The index hears about changes:
+
+| What happened | How the index knows |
+|---|---|
+| A chunk loads or unloads | Fabric's chunk events |
+| A chest or sign is placed or broken | Fabric's block entity events |
+| Contents, sign text or a lock change | `BlockEntityMixin` on `setChanged()`, which anything that alters a container has to call for the game to save it |
+| Double chests join or part, copper ages | `BlockEntityMixin` on `setBlockState` |
+| Settings, aliases or tags are reloaded | `StorageIndex.rulesChanged` |
+
+A change only marks the entry stale and raises its chunk's revision. The contents are read when a golem next plans, at
+most 256 chests a tick over all golems; if that runs out, the golem plans again next check. A hopper line costs a few
+field writes per item, however long it runs.
+
+An idle golem looks every 20 to 30 ticks whether the revision near it has moved, which is one map lookup per chunk in
+range. It plans only if it has, or every 200 ticks for things that raise no revision, such as a cat leaving a lid.
+
+A chest at the edge of the loaded area is not used until all four neighbouring chunks are known. Its sign may be in one
+of them, and treating it as unsigned would undo the player's sorting.
+
+## Trips and claims
+
+`HaulPlanner` picks the largest load in the nearest copper chest that has a destination with room. `SortingBehavior`
+checks the way to both chests before the first step and claims the trip. `Claims` makes the others count it as done:
+items spoken for are not available, and room spoken for is not free. Hence two golems never walk for one stack or one
+last slot. A claim is renewed every tick and runs out after 100, which covers golems that die or unload.
+
+`SortingBehavior` takes the place of the unmodded behaviour through one constructor call (`CopperGolemAiMixin`) and
+extends it, so `enabled: false` hands golems back to the original code.
+
+Copper chests are left to settle for `settleTicks` before a partial stack is taken, or at most five times that if they
+never come to rest.
+
+## Why no items are lost
+
+Items change place in two methods, `takeItems` and `putItems`. Each runs within one tick on the server thread and goes
+through `ContainerTransfers`, which returns every item it removed or couldn't place. At any other moment an item is in
+a chest or in the golem's hand, and the game already saves both, and drops what a golem holds when it dies (Tally
+makes that drop certain).
+
+Between planning and arriving anything may happen, so nothing planned is trusted:
+
+- Every 20 ticks, and again before opening a lid, the trip is checked against the index.
+- What to take is planned afresh in the tick it is taken.
+- What doesn't fit stays in the hand and gets a new destination; without one it goes back to a copper chest.
+
+## Which sign wins
+
+`RuleCompiler` turns lines into a map from item to `Specificity`: a tier, then the number of items the rule matches,
+fewer being better.
+
+| Tier | Rule |
+|---|---|
+| `EXACT` | names this very item, by id or by its full name |
+| `NARROW` | several words or tags that all apply, or a tag of at most 16 items |
+| `BROAD` | one word, or a larger tag |
+| `ALIAS` | one word from the alias table |
+| `ANYTHING` | `*`, or a sign with only exclusions |
+
+An item takes the best rule on its chest. The count inside a tier means a rule can't lose to one that covers all it
+covers and more. A word that is also an alias counts both ways: items with the word in their name rank as `BROAD`, the
+rest as `ALIAS`. `DestinationRanking` holds the order between signed and unsigned chests.
+
+Aliases can't use aliases, so the table can't loop. Names come from the game's `en_us.json` on both sides, so the
+preview on a client in another language agrees with the server.
+
+## Sign colours
+
+Lines are coloured in the packet, not in the sign. `SignBlockEntityMixin` changes what `getUpdateTag` returns, which is
+what players are sent; the block entity and the save keep the text as written. This was chosen over storing styled text
+because:
+
+- there is nothing to restore when a sign stops being a rule, a setting changes or the mod is removed;
+- editing sends plain strings back, so colours can't build up or get into the rule text;
+- it is ordinary styled text, which an unmodded client draws.
+
+The dye and glow are sent unchanged, but a line's own colour is drawn over the dye.
+
+The index remembers what each sign last looked like to players and sends the sign again only when that changes, at most
+64 a tick. Pale and dark wood have separate colours since no single green can be read on both birch and dark oak.
+Whether a golem is in range is not shown on the sign: golems wander, and the colour would flicker. `/tally info` tells.
+
+## The helper
+
+The server sends its aliases and ignored words to clients that say they understand the payload, and the client runs the
+same `RuleBook` on them. When the screen opens the client asks for the signs of nearby chests; the server answers only
+for a sign within reach and at most twice a second. A vanilla client is never sent any of it, and without the server's
+settings the helper never appears.
+
+## Two decisions kept in one place
+
+- **May golems use this container?** `StorageCell.canBeUsed()`. Everything else sees chests through `StorageIndex.at`
+  and `StorageIndex.near`, which leave out what it refuses. The answer is remembered until the container changes, so a
+  reason that can change by itself has to call `StorageIndex.changed`.
+- **What item is this stack, for sorting?** `StackKey.sortingItem()`. Signs, chests that already hold the item and
+  other golems' claims are all matched against it. Counting and moving use the stack itself.
+
+## Tests
+
+- `./gradlew test`: the rule language, completions, destination order, settings and sign colours.
+- `./gradlew runGameTest`: real golems and signs on a test server.
+- `qa/`: `run_server.py` and `run_client.py` run a server and either an unmodded client (`--vanilla`) or one with the
+  driver in `src/clientqa`, always on a virtual display.
