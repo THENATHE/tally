@@ -1,0 +1,19 @@
+{
+    "schemaVersion": 1,
+    "id": "tally_gametest",
+    "version": "1",
+    "name": "Tally game tests",
+    "description": "Development-only server game tests. Never released.",
+    "license": "MIT",
+    "environment": "*",
+    "entrypoints": {
+        "fabric-gametest": [
+            "com.thenathe.tally.gametest.SortingGameTests",
+            "com.thenathe.tally.gametest.SignGameTests"
+        ]
+    },
+    "depends": {
+        "tally": "*",
+        "fabric-gametest-api-v1": "*"
+    }
+}

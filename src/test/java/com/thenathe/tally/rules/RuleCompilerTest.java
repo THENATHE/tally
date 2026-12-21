@@ -1,0 +1,281 @@
+package com.thenathe.tally.rules;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.thenathe.tally.rules.Specificity.Tier;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.junit.jupiter.api.Test;
+
+class RuleCompilerTest {
+    private static final Map<String, List<String>> ALIASES = Map.of(
+            "food", List.of("#c:foods"),
+            "tools", List.of("#c:tools"),
+            "wood", List.of("#logs", "#planks"),
+            "mob drops", List.of("=bone", "=string"),
+            "redstone", List.of("repeater", "lever"),
+            "loop", List.of("food"),
+            "misc", List.of("*"),
+            "other", List.of("*"));
+    private static final RuleCompiler<String> COMPILER =
+            new RuleCompiler<>(GameItems.VOCABULARY, ALIASES, Set.of("all", "the", "other", "stuff"));
+
+    private static ChestRule<String> rule(String... lines) {
+        return COMPILER.compile(List.of(lines));
+    }
+
+    private static Set<String> accepted(String... lines) {
+        return rule(lines).accepted().keySet();
+    }
+
+    private static Tier tier(String item, String... lines) {
+        Specificity specificity = rule(lines).specificityOf(item);
+        return specificity == null ? null : specificity.tier();
+    }
+
+    private static void assertMoreSpecific(String item, String winner, String loser) {
+        Specificity first = rule(winner).specificityOf(item);
+        Specificity second = rule(loser).specificityOf(item);
+        assertTrue(first.compareTo(second) > 0, winner + " " + first + " should beat " + loser + " " + second + " for " + item);
+    }
+
+    @Test
+    void wordsMatchWhateverTheirCasePluralOrSeparator() {
+        Set<String> logs = Set.of("spruce_log", "stripped_spruce_log");
+        for (String line : List.of("Spruce Logs", "spruce log", "SPRUCE_LOGS", " spruce   logs ", "spruce-logs", "Logs Spruce")) {
+            assertEquals(logs, accepted(line), line);
+        }
+    }
+
+    @Test
+    void oneWordMatchesTheWholeFamily() {
+        Set<String> spruce = accepted("Spruce");
+        assertTrue(spruce.containsAll(Set.of("spruce_planks", "spruce_stairs", "spruce_slab", "spruce_door", "spruce_sign",
+                "spruce_hanging_sign", "spruce_boat", "spruce_chest_boat", "spruce_sapling", "spruce_leaves", "stripped_spruce_wood")));
+        assertTrue(spruce.stream().allMatch(item -> item.contains("spruce")));
+    }
+
+    @Test
+    void theOwnersSpruceExample() {
+        for (String item : accepted("Spruce")) {
+            Specificity logs = rule("Spruce Logs").specificityOf(item);
+            Specificity planks = rule("Spruce Planks").specificityOf(item);
+            Specificity spruce = rule("Spruce").specificityOf(item);
+            if (item.equals("spruce_log") || item.equals("stripped_spruce_log")) {
+                assertTrue(logs.compareTo(spruce) > 0, item);
+                assertNull(planks, item);
+            } else if (item.equals("spruce_planks")) {
+                assertTrue(planks.compareTo(spruce) > 0, item);
+                assertNull(logs, item);
+            } else {
+                assertNull(logs, item);
+                assertNull(planks, item);
+            }
+        }
+    }
+
+    @Test
+    void irregularPluralsWork() {
+        assertTrue(accepted("oak leaf").contains("oak_leaves"));
+        assertTrue(accepted("torch").contains("soul_torch"));
+        assertTrue(accepted("torches").contains("soul_torch"));
+        assertTrue(accepted("sweet berries").contains("sweet_berries"));
+        assertTrue(accepted("potatoes").contains("baked_potato"));
+        assertTrue(accepted("axes").contains("iron_axe"));
+        assertTrue(accepted("shulker boxes").contains("red_shulker_box"));
+        assertTrue(accepted("bookshelf").contains("chiseled_bookshelf"));
+        assertFalse(accepted("glass").contains("lead"));
+    }
+
+    @Test
+    void anIdAsWrittenIsExactBeforePluralsAre() {
+        assertEquals(Tier.EXACT, tier("bricks", "Bricks"));
+        assertEquals(Tier.BROAD, tier("brick", "Bricks"));
+        assertEquals(Tier.EXACT, tier("brick", "Brick"));
+        assertEquals(Tier.BROAD, tier("bricks", "Brick"));
+        assertEquals(Tier.EXACT, tier("spruce_log", "spruce logs"));
+        assertEquals(Tier.NARROW, tier("stripped_spruce_log", "spruce logs"));
+    }
+
+    @Test
+    void englishNamesWorkWhereTheIdDiffers() {
+        assertEquals(Tier.EXACT, tier("iron_block", "Block of Iron"));
+        assertEquals(Tier.EXACT, tier("redstone", "Redstone Dust"));
+        assertEquals(Tier.EXACT, tier("experience_bottle", "Bottle o' Enchanting"));
+        assertEquals(Tier.EXACT, tier("jack_o_lantern", "Jack o'Lantern"));
+    }
+
+    @Test
+    void exactFormsMatchOneItem() {
+        assertEquals(Set.of("stone"), accepted("=stone"));
+        assertEquals(Set.of("stone"), accepted("\"Stone\""));
+        assertEquals(Set.of("stone"), accepted("minecraft:stone"));
+        assertEquals(Set.of("spruce_log"), accepted("=spruce logs"));
+        assertFalse(rule("=nonsense").isRule());
+        assertFalse(rule("minecraft:nonsense").isRule());
+    }
+
+    @Test
+    void tagsWorkWithAndWithoutNamespace() {
+        assertTrue(accepted("#logs").contains("oak_log"));
+        assertEquals(accepted("#logs"), accepted("#minecraft:logs"));
+        assertEquals(accepted("#logs"), accepted("#log"));
+        assertTrue(accepted("#ores").contains("iron_ore"));
+        assertEquals(accepted("#c:ores"), accepted("#ores"));
+        assertFalse(rule("#nothing").isRule());
+        assertEquals(Tier.BROAD, tier("oak_log", "#logs"));
+        assertEquals(Tier.NARROW, tier("spruce_log", "#spruce_logs"));
+        assertEquals(Tier.NARROW, tier("red_wool", "#wool"));
+    }
+
+    @Test
+    void tagsAndWordsCombine() {
+        assertEquals(Set.of("spruce_planks"), accepted("#planks spruce"));
+        assertEquals(Tier.NARROW, tier("spruce_planks", "spruce #planks"));
+    }
+
+    @Test
+    void aLineOfExclusionsTakesFromTheWholeChest() {
+        Set<String> items = accepted("Spruce", "-leaves");
+        assertFalse(items.contains("spruce_leaves"));
+        assertTrue(items.contains("spruce_stairs"));
+        assertFalse(accepted("-spruce logs", "logs").contains("spruce_log"));
+        assertTrue(accepted("-spruce logs", "logs").contains("oak_log"));
+        assertFalse(accepted("! #planks", "spruce").contains("spruce_planks"));
+    }
+
+    @Test
+    void anExclusionInsideALineStaysInThatLine() {
+        Set<String> items = accepted("Spruce -leaves", "Oak leaves");
+        assertFalse(items.contains("spruce_leaves"));
+        assertTrue(items.contains("oak_leaves"));
+        assertMoreSpecific("spruce_stairs", "spruce -leaves", "spruce");
+    }
+
+    @Test
+    void onlyExclusionsMeansEverythingElse() {
+        ChestRule<String> rule = rule("-leaves");
+        assertTrue(rule.isRule());
+        assertEquals(Tier.ANYTHING, rule.specificityOf("stone").tier());
+        assertNull(rule.specificityOf("oak_leaves"));
+    }
+
+    @Test
+    void starTakesEverythingWithTheLowestRank() {
+        assertEquals(GameItems.VOCABULARY.all(), accepted("*"));
+        assertEquals(Tier.ANYTHING, tier("stone", "*"));
+        assertTrue(rule("*").hasCatchAll());
+        assertEquals(Tier.EXACT, tier("stone", "*", "stone"));
+        assertEquals(Tier.ANYTHING, tier("dirt", "misc"));
+        assertFalse(accepted("* -dirt").contains("dirt"));
+    }
+
+    @Test
+    void aliasesRankBelowRealWords() {
+        assertEquals(Tier.ALIAS, tier("bread", "Food"));
+        assertEquals(Tier.ALIAS, tier("lever", "Redstone"));
+        assertEquals(Tier.EXACT, tier("redstone", "Redstone"));
+        assertEquals(Tier.BROAD, tier("redstone_torch", "Redstone"));
+        assertEquals(Tier.BROAD, tier("repeater", "Redstone"), "its name is Redstone Repeater");
+        assertEquals(Set.of("bone", "string"), accepted("Mob drops"));
+        assertMoreSpecific("golden_apple", "golden", "food");
+        assertMoreSpecific("bread", "food", "*");
+    }
+
+    @Test
+    void aliasesCombineWithWords() {
+        assertEquals(Set.of("iron_pickaxe", "iron_axe", "iron_shovel", "iron_hoe"), accepted("Iron tools"));
+        assertMoreSpecific("iron_pickaxe", "iron tools", "iron");
+        assertMoreSpecific("iron_pickaxe", "iron tools", "tools");
+        assertTrue(accepted("Spruce wood").containsAll(Set.of("spruce_wood", "spruce_log", "spruce_planks")));
+        assertMoreSpecific("stripped_spruce_log", "spruce logs", "spruce wood");
+    }
+
+    @Test
+    void anAliasCannotUseAnotherAlias() {
+        assertFalse(rule("loop").isRule());
+    }
+
+    @Test
+    void moreSpecificRulesWinInOrder() {
+        List<String> fromExactToVague = List.of("=spruce_log", "spruce logs", "spruce", "wood", "*");
+        String item = "stripped_spruce_log";
+        assertMoreSpecific("spruce_log", "=spruce_log", "#spruce_logs");
+        for (int index = 1; index + 1 < fromExactToVague.size(); index++) {
+            assertMoreSpecific(item, fromExactToVague.get(index), fromExactToVague.get(index + 1));
+        }
+        assertMoreSpecific("spruce_log", "#spruce_logs", "#logs");
+        assertMoreSpecific("waxed_cut_copper_stairs", "waxed cut copper", "cut copper");
+    }
+
+    @Test
+    void theBestLineOfAChestCounts() {
+        assertEquals(Tier.EXACT, tier("spruce_log", "*", "spruce", "=spruce_log"));
+        assertEquals(Tier.BROAD, tier("spruce_stairs", "*", "spruce", "=spruce_log"));
+    }
+
+    @Test
+    void severalRulesFitOnOneLine() {
+        Set<String> items = accepted("=sand, =gravel");
+        assertEquals(Set.of("sand", "gravel"), items);
+        assertEquals(List.of(LineStatus.NOT_UNDERSTOOD), rule("sand, blorp").statuses());
+    }
+
+    @Test
+    void fillerWordsAreIgnored() {
+        assertEquals(accepted("Spruce"), accepted("All other spruce stuff"));
+        assertEquals(Tier.ANYTHING, tier("stone", "other"));
+    }
+
+    @Test
+    void plainLabelsAreNoRule() {
+        for (String label : List.of("", "   ", "Ethan's chest", "Main hall", "KEEP OUT", "<3", "---", "!!!", "-", "#", "=", ",", "\"")) {
+            assertFalse(rule(label).isRule(), label);
+            assertTrue(accepted(label).isEmpty(), label);
+        }
+    }
+
+    @Test
+    void statusesFollowTheLines() {
+        assertEquals(List.of(LineStatus.UNDERSTOOD, LineStatus.BLANK, LineStatus.NOT_UNDERSTOOD, LineStatus.UNDERSTOOD),
+                rule("Spruce", "", "blorp", "-leaves").statuses());
+        assertEquals(List.of(LineStatus.NOT_UNDERSTOOD), rule("spruce blorp").statuses());
+    }
+
+    @Test
+    void framesAroundALabelAreDecoration() {
+        for (String line : List.of("[Spruce Logs]", "- Spruce Logs -", "=== spruce logs ===", "<spruce logs>")) {
+            assertEquals(accepted("spruce logs"), accepted(line), line);
+        }
+    }
+
+    @Test
+    void completionsLeadToUsefulRules() {
+        RuleCompletions<String> completions = new RuleCompletions<>(COMPILER);
+        List<String> spruce = lines(completions.complete("spr", 6));
+        assertEquals("spruce", spruce.getFirst());
+        assertTrue(lines(completions.complete("spruce l", 6)).contains("spruce log"));
+        assertTrue(lines(completions.complete("Spruce pl", 6)).contains("Spruce planks"));
+        assertTrue(lines(completions.complete("#lo", 6)).contains("#logs"));
+        assertTrue(lines(completions.complete("fo", 6)).contains("food"));
+        assertTrue(lines(completions.complete("-lea", 6)).contains("-leaves"));
+        assertTrue(lines(completions.complete("spruce -le", 6)).contains("spruce -leaves"));
+        assertTrue(lines(completions.complete("sand, gra", 6)).contains("sand, gravel"));
+        assertTrue(lines(completions.complete("spruce_pl", 6)).contains("spruce_planks"));
+        assertEquals(List.of(), completions.complete("", 6));
+        assertEquals(List.of(), completions.complete("*", 6));
+        assertTrue(completions.complete("s", 4).size() <= 4);
+        for (RuleCompletions.Completion completion : completions.complete("s", 20)) {
+            assertTrue(rule(completion.line()).isRule(), completion.line());
+            assertEquals(accepted(completion.line()).size(), completion.matches(), completion.line());
+        }
+    }
+
+    private static List<String> lines(List<RuleCompletions.Completion> completions) {
+        return completions.stream().map(RuleCompletions.Completion::line).toList();
+    }
+}
