@@ -1,0 +1,26 @@
+gamerule minecraft:advance_time false
+time set 6000
+fill -10 -60 -4 14 -52 14 minecraft:air
+kill @e[type=minecraft:copper_golem]
+kill @e[type=minecraft:item]
+setblock -5 -60 7 minecraft:chest[facing=north]
+setblock -3 -60 7 minecraft:chest[facing=north]
+setblock -1 -60 7 minecraft:chest[facing=north]
+setblock 1 -60 7 minecraft:chest[facing=north]
+setblock 3 -60 7 minecraft:chest[facing=north]
+setblock 5 -60 7 minecraft:chest[facing=north]
+setblock 5 -59 7 minecraft:chest[facing=north]
+setblock 5 -58 7 minecraft:chest[facing=north]
+setblock 5 -57 7 minecraft:chest[facing=north]
+setblock -5 -60 6 minecraft:oak_wall_sign[facing=north]{front_text:{messages:["Spruce Logs","","",""]}}
+setblock -3 -60 6 minecraft:oak_wall_sign[facing=north]{front_text:{messages:["Spruce Planks","","",""]}}
+setblock -1 -60 6 minecraft:oak_wall_sign[facing=north]{front_text:{messages:["Spruce","-leaves","blorp",""]}}
+setblock 1 -60 6 minecraft:birch_wall_sign[facing=north]{front_text:{messages:["Food","","",""]}}
+setblock 3 -60 6 minecraft:dark_oak_wall_sign[facing=north]{front_text:{messages:["","Welcome home","",""]}}
+setblock 5 -60 6 minecraft:cherry_wall_sign[facing=north]{front_text:{messages:["Iron","","",""]}}
+setblock 5 -59 6 minecraft:cherry_wall_sign[facing=north]{front_text:{messages:["#wool","","",""]}}
+setblock 5 -58 6 minecraft:cherry_wall_sign[facing=north]{front_text:{messages:["Glass","","",""]}}
+setblock 5 -57 6 minecraft:cherry_wall_sign[facing=north]{front_text:{messages:["Cobblestone","","",""]}}
+setblock -7 -60 2 minecraft:copper_chest[facing=east]{Items:[{Slot:0b,id:"minecraft:spruce_log",count:64},{Slot:1b,id:"minecraft:spruce_planks",count:64},{Slot:2b,id:"minecraft:spruce_stairs",count:32},{Slot:3b,id:"minecraft:cobblestone",count:64},{Slot:4b,id:"minecraft:bread",count:20},{Slot:5b,id:"minecraft:iron_ingot",count:40},{Slot:6b,id:"minecraft:red_wool",count:16}]}
+summon minecraft:copper_golem -4 -60 3
+summon minecraft:copper_golem 0 -60 3

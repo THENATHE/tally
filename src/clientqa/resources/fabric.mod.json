@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "tally_clientqa",
+  "version": "1",
+  "name": "Tally client QA driver (development only)",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.thenathe.tally.qa.QaMessages"],
+    "fabric-client-gametest": ["com.thenathe.tally.qa.TallyQa"]
+  },
+  "depends": {
+    "fabric-client-gametest-api-v1": "*"
+  }
+}

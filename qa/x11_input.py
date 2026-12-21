@@ -1,0 +1,49 @@
+"""Mouse and keyboard for the vanilla client, which has no test driver in it.
+
+Usage: python3 -I qa/x11_input.py :DISPLAY <action> ...
+
+Actions: right-click, key:NAME (an X keysym such as Escape or Return), type:TEXT. Refuses any display below :120, so
+it can only ever reach a test client's Xvfb.
+"""
+import ctypes
+import sys
+import time
+
+display_name, *actions = sys.argv[1:]
+if int(display_name.lstrip(":")) < 120:
+    raise SystemExit("not a test display")
+
+x11 = ctypes.CDLL("libX11.so.6")
+xtst = ctypes.CDLL("libXtst.so.6")
+x11.XOpenDisplay.restype = ctypes.c_void_p
+x11.XStringToKeysym.restype = ctypes.c_ulong
+x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+x11.XKeysymToKeycode.restype = ctypes.c_ubyte
+x11.XFlush.argtypes = [ctypes.c_void_p]
+xtst.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+xtst.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+display = x11.XOpenDisplay(display_name.encode())
+if not display:
+    raise SystemExit(f"can't open {display_name}")
+
+
+def send(function, code):
+    for pressed in (1, 0):
+        function(display, code, pressed, 0)
+        x11.XFlush(display)
+        time.sleep(0.08)
+
+
+def press(keysym):
+    send(xtst.XTestFakeKeyEvent, x11.XKeysymToKeycode(display, x11.XStringToKeysym(keysym.encode())))
+
+
+for action in actions:
+    if action == "right-click":
+        send(xtst.XTestFakeButtonEvent, 3)
+    elif action.startswith("key:"):
+        press(action[4:])
+    elif action.startswith("type:"):
+        for character in action[5:]:
+            press("space" if character == " " else character)
+    time.sleep(0.3)
