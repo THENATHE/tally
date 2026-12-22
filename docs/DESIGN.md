@@ -35,10 +35,22 @@ items spoken for are not available, and room spoken for is not free. Hence two g
 last slot. A claim is renewed every tick and runs out after 100, which covers golems that die or unload.
 
 `SortingBehavior` takes the place of the unmodded behaviour through one constructor call (`CopperGolemAiMixin`) and
-extends it, so `enabled: false` hands golems back to the original code.
+extends it, so `enabled: false` hands golems back to the original code. A trip still under way ends at that moment.
 
 Copper chests are left to settle for `settleTicks` before a partial stack is taken, or at most five times that if they
 never come to rest.
+
+## Pace
+
+`GolemSpeed` gives every copper golem a transient attribute modifier when it loads and again after a reload. Transient
+modifiers aren't saved, so taking the mod out leaves nothing behind. The game applies a mob's speed attribute twice on
+the ground, which makes the real speed go with its square; the modifier is therefore the square root of
+`speedMultiplier`.
+
+Unmodded clients play a fixed three-second animation at a chest: the golem leans in, and after 15 ticks twists sideways
+to rummage. Cut off at one second it would snap out of the twist. For visits under 30 ticks the server therefore ends
+the pose at tick 15, while the golem is still leaning in, and it stands at the chest until the lid closes. A visit is
+never shorter than 10 ticks, the time a lid takes to open. Items still move in the last tick of a visit.
 
 ## Why no items are lost
 
@@ -50,7 +62,8 @@ makes that drop certain).
 Between planning and arriving anything may happen, so nothing planned is trusted:
 
 - Every 20 ticks, and again before opening a lid, the trip is checked against the index.
-- What to take is planned afresh in the tick it is taken.
+- What to take is planned afresh in the tick it is taken, and whether the destination still accepts it is checked again
+  in the tick it is put in.
 - What doesn't fit stays in the hand and gets a new destination; without one it goes back to a copper chest.
 
 ## Which sign wins
@@ -64,7 +77,9 @@ fewer being better.
 | `NARROW` | several words or tags that all apply, or a tag of at most 16 items |
 | `BROAD` | one word, or a larger tag |
 | `ALIAS` | one word from the alias table |
-| `ANYTHING` | `*`, or a sign with only exclusions |
+| `ANYTHING` | `*`, or a sign with only exclusions and no line that isn't understood |
+
+A sign that is no rule by itself, such as a label, is left out when the signs of a chest are put together.
 
 An item takes the best rule on its chest. The count inside a tier means a rule can't lose to one that covers all it
 covers and more. A word that is also an alias counts both ways: items with the word in their name rank as `BROAD`, the
@@ -107,6 +122,7 @@ settings the helper never appears.
 ## Tests
 
 - `./gradlew test`: the rule language, completions, destination order, settings and sign colours.
-- `./gradlew runGameTest`: real golems and signs on a test server.
+- `./gradlew runGameTest`: real golems and signs on a test server. `MishapGameTests` holds what goes wrong midway,
+  `PaceGameTests` speed and the length of visits.
 - `qa/`: `run_server.py` and `run_client.py` run a server and either an unmodded client (`--vanilla`) or one with the
   driver in `src/clientqa`, always on a virtual display.

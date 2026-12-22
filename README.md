@@ -7,6 +7,7 @@ a time. With Tally all golems share one memory of the chests in their area, so t
 
 - **They know where things go.** A golem picks something up only if a chest in its area has room for it.
 - **Whole stacks.** One trip moves a full stack, gathered from several slots if need be.
+- **Quick.** Golems walk twice as fast as usual and spend one second at a chest instead of three. Both can be set.
 - **Four chests high.** Golems reach chests stacked up to four high from the floor.
 - **Quiet.** A lid opens only when a golem really takes or puts something. While there is nothing to sort, nothing
   opens; when something new arrives, they know.
@@ -67,8 +68,9 @@ matter, and waxed signs work.
 | `Sand, Gravel` | two rules on one line |
 | `*` | whatever no other chest wants |
 
-A sign with only exclusions takes everything else. Words such as "all" and "other" may be added and mean nothing
-(`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -` are ignored.
+A sign with only exclusions takes everything else, unless one of its other lines isn't understood: a misspelt word
+next to `-leaves` doesn't turn the chest into a catch-all. Words such as "all" and "other" may be added and mean
+nothing (`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -` are ignored.
 
 ### Example: three spruce chests
 
@@ -89,10 +91,10 @@ alias; `*`. Within one of these, the rule that matches fewer items wins.
 ### Colours and messages
 
 A line is coloured only while the sign is a working rule on a chest golems put things into. A plain label such as
-`Welcome home`, where no line means anything, is left alone and the chest works as if it had no sign. Colours are only
-shown, never stored: the sign keeps its own text, dye and glow, and looks as written again once it is no rule. While a
-line is coloured its dye doesn't show. Whoever edits the sign also gets one line above the hotbar saying what golems
-will put there.
+`Welcome home`, where no line means anything, is left alone and the chest works as if it had no sign. Beside a sign
+with rules it adds nothing to them. Colours are only shown, never stored: the sign keeps its own text, dye and glow,
+and looks as written again once it is no rule. While a line is coloured its dye doesn't show. Whoever edits the sign
+also gets one line above the hotbar saying what golems will put there.
 
 ## Commands
 
@@ -111,6 +113,8 @@ For operators:
 | `enabled` | `true` | Off: golems behave as in the unmodded game. |
 | `searchRadius` | `32` | How far from itself a golem works, sideways (1 to 64). |
 | `verticalSearchRadius` | `8` | The same up and down (1 to 32). |
+| `interactionTicks` | `20` | How long a golem spends at a chest, in ticks: 20 are one second, 60 are the unmodded game's three (10 to 60). |
+| `speedMultiplier` | `2.0` | How fast golems walk compared to the unmodded game; 1.0 is its own speed (0.5 to 4.0). |
 | `carryAmount` | `0` | Items per trip; 0 is a full stack. |
 | `reachHeight` | `4` | How many chests high a golem reaches (1 to 8). |
 | `settleTicks` | `40` | How long a copper chest has to be undisturbed before golems take part of a stack, so they don't run for every single item from a hopper. Full stacks go at once. |
@@ -137,6 +141,9 @@ An alias is a list of rules, written as on a sign, but it can't use other aliase
 - Rules use item ids and the game's English names, whatever language players use.
 - Locked chests and loot chests nobody has opened yet are left alone.
 - If a golem holds something that no longer has a place to go, it brings it back to a copper chest.
+- A golem sitting in a boat or minecart sorts between the chests right beside it. It doesn't pick things up to carry
+  them to another stop.
+- The higher speed applies to every copper golem while Tally is on, and is never saved with it.
 - Chests in chunks that aren't loaded aren't part of the memory.
 
 How it works inside is in [docs/DESIGN.md](docs/DESIGN.md).
