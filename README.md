@@ -86,7 +86,7 @@ matter, and waxed signs work.
 
 A sign with only exclusions takes everything else, unless one of its other lines isn't understood: a misspelt word
 next to `-leaves` doesn't turn the chest into a catch-all. Words such as "all" and "other" may be added and mean
-nothing (`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -` are ignored.
+nothing (`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -` and arrows like `-> Logs` are ignored.
 
 ### Example: three spruce chests
 
@@ -152,13 +152,14 @@ usual.
 
 For operators:
 
-- `/tally info`: what the golems know about the chest you are looking at, what its signs mean, and how many golems are
-  in range.
+- `/tally info`: what the golems know about the chest you are looking at, what its signs mean, how many golems are in
+  range, and why they leave it alone if they do.
 - `/tally reload`: reads `config/tally.json` again. `/reload` does too.
 
 ## Settings
 
-`config/tally.json`, made on first start.
+`config/tally.json`, made on first start. If a value in it can't be used, that setting keeps its default and the server
+log says which one it is. A file that can't be read at all is left as it is.
 
 | Setting | Default | |
 |---|---|---|
@@ -179,7 +180,8 @@ For operators:
 | `ignoredWords` | `all`, `any`, `other`... | Words that mean nothing in a rule. |
 | `aliases` | `food`, `tools`, `ores`... | Your own words and the rules they stand for. |
 
-An alias is a list of rules, written as on a sign, but it can't use other aliases:
+An alias is a list of rules, written as on a sign, but it can't use other aliases. The log names rules that match no
+item.
 
 ```json
 "aliases": {
@@ -210,17 +212,18 @@ An alias is a list of rules, written as on a sign, but it can't use other aliase
 
 ## Testing
 
-Version 0.1.2+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
+Version 0.1.3+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
-- 47 unit tests of the rule language, the order of chests, settings and sign colours;
-- 45 game tests with real golems, chests and signs on a test server;
-- a scripted client with Tally on a dedicated server with Tally: 16 checks of the sign helper and the sign colours.
+- 53 unit tests of the rule language, the order of chests, settings and sign colours;
+- 54 game tests with real golems, chests and signs on a test server, also with Lithium 0.27.1 and on Minecraft 26.4.1;
+- an unmodded client on a dedicated server with Tally: sorting, sign colours, and editing a sign;
+- a scripted client with Tally: 16 checks of the sign helper and the sign colours on a server with Tally, 7 on a server
+  without it, and 4 in single player;
+- server load, on a desktop computer: 40 golems among 600 chests with items coming in all the time took 0.7 ms of each
+  tick, and unmodded golems in the same place 2.1 ms.
 
-An unmodded client, single player, a client with Tally on a server without it, and Lithium beside Tally were tried with
-0.1.0 and not again since.
-
-Not tested: sounds, server load with many golems, long play, taking the mod out of a world, other mods beside it apart
-from Lithium, and proxy servers.
+Not tested: sounds, long play, taking the mod out of a world, other mods beside it apart from Lithium, and proxy
+servers.
 
 ## Building from source
 

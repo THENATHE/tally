@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.1.3+26.4 - 2026-12-22
+
+- Faster in large halls. With 600 chests, half of them signed, and 81 kinds of items waiting, a golem works out its
+  next trip in about 0.8 ms instead of 2.2, and in 1 ms instead of 18 while 40 other trips are under way.
+- Many signs that nobody has read yet, as when a storage hall loads, are now read over several ticks. Lines may get
+  their colours a moment after the sign appears.
+- Fixed: an exception while golems plan or move, from a clash with another mod for instance, could stop the server. It
+  now ends in the log, the golem pauses for ten seconds, and no item is lost or doubled.
+- Fixed: a single wrong value in `config/tally.json` made the server use the defaults for all settings. Now only that
+  setting falls back, and the log names it. Settings that don't exist, numbers out of range and aliases that match no
+  item are named too. The file is never changed.
+- Fixed: "the" on a sign wasn't ignored. `The spruce` was not understood, and `The misc` asked for lily of the valley
+  and Heart of the Sea.
+- Fixed: `-> Logs` was read as "everything but logs". Arrows are now decoration.
+- Fixed: looking for a chest could load a chunk again that was just being unloaded.
+- If another mod replaces what copper golems do, Tally says so in the log instead of crashing when a golem loads.
+- `/tally info` says why golems leave a chest or barrel alone, and whether Tally is switched off.
+
 ## 0.1.2+26.4 - 2026-12-21
 
 - Changed: `#Dump` no longer goes ahead of a chest without a sign that already holds the item. The order is now: signs

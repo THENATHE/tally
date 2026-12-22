@@ -18,8 +18,13 @@ Nothing scans the world or polls containers. The index hears about changes:
 | Settings, aliases or tags are reloaded | `StorageIndex.rulesChanged` |
 
 A change only marks the entry stale and raises its chunk's revision. The contents are read when a golem next plans, at
-most 256 chests a tick over all golems; if that runs out, the golem plans again next check. A hopper line costs a few
-field writes per item, however long it runs.
+most 256 chests a tick over all golems. Signs are made into rules within a budget of their own, 64 ordinary signs a
+tick, whether a golem plans or a chunk is sent to a player. If either runs out, the golem plans again two ticks later
+and the sign goes out as written, to be coloured in one of the next ticks. A sign keeps its rule until its text or the
+rules change. A hopper line costs a few field writes per item, however long it runs, and a change to any other block
+entity three type checks.
+
+All of this goes through `Tally.updateIndex`, which leaves the index to the server thread and catches exceptions.
 
 An idle golem looks every 20 to 30 ticks whether the revision near it has moved, which is one map lookup per chunk in
 range. It plans only if it has, or every 200 ticks for things that raise no revision, such as a cat leaving a lid.
@@ -32,7 +37,8 @@ of them, and treating it as unsigned would undo the player's sorting.
 `HaulPlanner` picks the largest load in the nearest copper chest that has a destination with room. `SortingBehavior`
 checks the way to both chests before the first step and claims the trip. `Claims` makes the others count it as done:
 items spoken for are not available, and room spoken for is not free. Hence two golems never walk for one stack or one
-last slot. A claim is renewed every tick and runs out after 100, which covers golems that die or unload.
+last slot. A claim is renewed every tick and runs out after 100, which covers golems that die or unload. Claims are
+kept by chest as well as by golem, because a plan asks about them for every chest and every kind of item.
 
 `SortingBehavior` takes the place of the unmodded behaviour through one constructor call (`CopperGolemAiMixin`) and
 extends it, so `enabled: false` hands golems back to the original code. A trip still under way ends at that moment.
@@ -55,7 +61,8 @@ never shorter than 10 ticks, the time a lid takes to open. Items still move in t
 ## Why no items are lost
 
 Items change place in two methods, `takeItems` and `putItems`. Each runs within one tick on the server thread and goes
-through `ContainerTransfers`, which returns every item it removed or couldn't place. At any other moment an item is in
+through `ContainerTransfers`, which keeps the count right at every step, even if something that listens to the chest
+throws an exception. At any other moment an item is in
 a chest or in the golem's hand, and the game already saves both, and drops what a golem holds when it dies (Tally
 makes that drop certain).
 
@@ -65,6 +72,20 @@ Between planning and arriving anything may happen, so nothing planned is trusted
 - What to take is planned afresh in the tick it is taken, and whether the destination still accepts it is checked again
   in the tick it is put in.
 - What doesn't fit stays in the hand and gets a new destination; without one it goes back to a copper chest.
+
+## When something goes wrong
+
+An exception in a hook, in the sign colours or in a golem's sorting is logged by `Faults`, at most once a minute, and
+goes no further. The golem drops its trip and claim, keeps what it holds, and plans again after ten seconds.
+
+`CopperGolemAiMixin` is the one hook that isn't required. A mod that rewrites the same method would otherwise crash the
+server when the first golem loads; golems then do what that mod says, and Tally logs it.
+
+Blocks are only looked up in loaded chunks. A chunk on its way out is still in the index for a moment, and asking the
+game for a block in it would load it again.
+
+`TallyConfig.fromJson` tries every setting by itself, so a mistake costs that setting and no other. A file that can't be
+parsed leaves the settings as they were, or the defaults at start-up. Only a missing file is ever written.
 
 ## Which sign wins
 
@@ -91,7 +112,8 @@ item, all other signs in the order of the table, empty unsigned chests.
 `ItemVocabulary` keeps the items of every word and tag as bits, so combining them costs next to nothing, and the
 compiler works out each distinct rule of a sign once. That matters because a modified client can put hundreds of rules
 on a sign in one edit, `*,*,*` or `=a,=a,=a` for instance, and the server thread reads them. Reading an ordinary sign
-for the first time, as after a chunk has loaded, takes about 0.04 ms; `RuleBook` then remembers it by its text.
+for the first time, as after a chunk has loaded, takes about 0.04 ms; `RuleBook` then remembers it by its text, so signs
+that say the same share one rule.
 
 Aliases can't use aliases, so the table can't loop. Names come from the game's `en_us.json` on both sides, so the
 preview on a client in another language agrees with the server.
@@ -131,6 +153,6 @@ settings the helper never appears.
 
 - `./gradlew test`: the rule language, completions, destination order, settings and sign colours.
 - `./gradlew runGameTest`: real golems and signs on a test server. `MishapGameTests` holds what goes wrong midway,
-  `PaceGameTests` speed and the length of visits.
+  `PaceGameTests` speed and the length of visits, `RobustnessGameTests` failing chests, budgets and a crowded hall.
 - `qa/`: `run_server.py` and `run_client.py` run a server and either an unmodded client (`--vanilla`) or one with the
   driver in `src/clientqa`, always on a virtual display.
