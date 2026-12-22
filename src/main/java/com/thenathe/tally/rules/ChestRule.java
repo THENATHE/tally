@@ -30,6 +30,15 @@ public record ChestRule<T>(Map<T, Specificity> accepted, List<String> lines, Lis
 
     /** Whether something is accepted only because of a catch-all. */
     public boolean hasCatchAll() {
-        return accepted.values().stream().anyMatch(specificity -> specificity.tier() == Specificity.Tier.ANYTHING);
+        return hasTier(Specificity.Tier.ANYTHING);
+    }
+
+    /** Whether the chest is a place for what no other sign asks for. */
+    public boolean isDump() {
+        return hasTier(Specificity.Tier.DUMP);
+    }
+
+    private boolean hasTier(Specificity.Tier tier) {
+        return accepted.values().stream().anyMatch(specificity -> specificity.tier() == tier);
     }
 }

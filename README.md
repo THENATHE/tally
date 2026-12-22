@@ -41,9 +41,10 @@ Golems take from copper chests, as in the unmodded game, and put into chests, tr
 Each item goes to the first of these with room:
 
 1. a chest whose sign names exactly that item;
-2. a chest without a rule that already holds the item;
-3. the other signed chests, the most specific sign first;
-4. an empty chest without a rule.
+2. a `#Dump` chest, if no sign in the area asks for the item;
+3. a chest without a rule that already holds the item;
+4. the other signed chests, the most specific sign first, then `#Dump` chests, then `*` chests;
+5. an empty chest without a rule.
 
 A signed chest never gets anything its sign doesn't ask for. When a chest is full, items go to the next in line.
 Between equals, a chest that already has the item wins, then the nearest.
@@ -66,7 +67,8 @@ matter, and waxed signs work.
 | `Spruce -leaves` | spruce, but no leaves from this line |
 | `-leaves` or `!leaves` | on its own line: no leaves in this chest, whatever the other lines say |
 | `Sand, Gravel` | two rules on one line |
-| `*` | whatever no other chest wants |
+| `#Dump` | whatever no other sign asks for, see below |
+| `*` | whatever is left over, after every other sign and the chests that already hold it |
 
 A sign with only exclusions takes everything else, unless one of its other lines isn't understood: a misspelt word
 next to `-leaves` doesn't turn the chest into a catch-all. Words such as "all" and "other" may be added and mean
@@ -85,8 +87,28 @@ are more specific; if the log chest fills up, logs go to the third one.
 
 ### What is more specific
 
-From most to least: the exact item; several words or a small tag (16 items or fewer); one word or a larger tag; an
-alias; `*`. Within one of these, the rule that matches fewer items wins.
+1. The rule that names the item itself: `Stone` for stone, `=Stone`, `minecraft:stone`.
+2. Of all other rules, the one that matches fewer items, whether it is made of words, tags or a group. `Tulip` (4 items)
+   beats `#small_flowers`, and `#wool` (16) beats a word that fits 40 items.
+3. `#Dump`.
+4. `*`, and signs with only exclusions.
+
+What a rule leaves out counts: `Spruce -leaves` is more specific than `Spruce`, also with `-leaves` on its own line.
+Between rules that match equally many, the chest that already has the item wins, then the nearest.
+
+### `#Dump` and `*`
+
+`#Dump` makes a chest the place for everything you have no sign for. Such items go there first, before any chest without
+a sign, even one that already holds the item. `*` is a last resort: chests that already hold the item come before it.
+
+- Items another sign asks for go to that sign's chest. Only when all those chests are full does the usual order go on:
+  chests without a rule that hold the item, then the dump, then `*`. `*` and signs with only exclusions don't count as
+  asking for an item.
+- When every dump is full, items go where they would have gone without one.
+- With several dumps, one that already has the item comes first, then the nearest.
+- Other lines on the sign work as usual: `#Dump` with `Sand` is a sand chest and a dump, and `-leaves` keeps leaves out.
+- `#Dump` stands on its own: `#Dump spruce` isn't understood. Capitals don't matter. An item tag that is called "dump"
+  needs its namespace, as in `#minecraft:dump`.
 
 ### Colours and messages
 
@@ -141,10 +163,20 @@ An alias is a list of rules, written as on a sign, but it can't use other aliase
 - Rules use item ids and the game's English names, whatever language players use.
 - Locked chests and loot chests nobody has opened yet are left alone.
 - If a golem holds something that no longer has a place to go, it brings it back to a copper chest.
-- A golem sitting in a boat or minecart sorts between the chests right beside it. It doesn't pick things up to carry
-  them to another stop.
 - The higher speed applies to every copper golem while Tally is on, and is never saved with it.
 - Chests in chunks that aren't loaded aren't part of the memory.
+
+## How it behaves (not an issue)
+
+- A chest without a sign that already holds an item comes before any sign that doesn't name exactly that item. Only a
+  `#Dump` goes ahead of it, and only for items no sign asks for.
+- A sign on which no word is known, misspelt ones included, counts as no sign.
+- While a hopper keeps feeding a copper chest, golems take partial stacks after five times `settleTicks`.
+- A chest whose lid was blocked is noticed up to 10 seconds after it is free again.
+- `/tally info` needs the crosshair on the chest, not on its sign.
+- If the server crashes between saving chunks and golems, the stack a golem was carrying can be doubled or lost, as in
+  the unmodded game.
+- A golem in a boat or minecart sorts only between chests right beside it and carries nothing to another stop.
 
 How it works inside is in [docs/DESIGN.md](docs/DESIGN.md).
 

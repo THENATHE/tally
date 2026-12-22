@@ -1,6 +1,8 @@
 package com.thenathe.tally.rules;
 
 import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -19,25 +21,51 @@ import java.util.Set;
  *   spruce -leaves  a term left out of this line
  *   -leaves         a line left out of the whole chest
  *   *               everything
+ *   #dump           everything no other chest's rule asks for
  * </pre>
  */
 public final class RuleCompiler<T> {
-    /** Tags with at most this many items count as narrow, which takes in the sixteen-colour families. */
-    static final int NARROW_TAG_LIMIT = 16;
+    /** The longest line the game accepts from a player. Commands can write longer ones, which count as not understood. */
+    public static final int MAX_LINE_LENGTH = 384;
+    private static final String DUMP = "#dump";
 
     private final ItemVocabulary<T> vocabulary;
     private final Map<String, List<String>> aliases;
     private final Set<String> ignoredWords;
     private final Map<String, String> aliasNamesByForm = new HashMap<>();
-    private final Map<String, AliasItems<T>> resolvedAliases = new HashMap<>();
+    private final Map<String, AliasItems> resolvedAliases = new HashMap<>();
 
     /** The items behind an alias; {@code everything} when one of its entries is the catch-all. */
-    private record AliasItems<T>(Set<T> items, boolean everything) {
+    private record AliasItems(BitSet items, boolean everything) {
     }
 
-    private record Part<T>(Map<T, Specificity> items, boolean exclusion) {
+    /** Items a rule matches, all equally well. */
+    private record Matches(BitSet items, Specificity specificity) {
+        static Matches of(BitSet items, Specificity.Tier tier) {
+            return new Matches(items, new Specificity(tier, items.cardinality()));
+        }
+
+        static Matches exactly(int position) {
+            BitSet items = new BitSet();
+            items.set(position);
+            return new Matches(items, Specificity.EXACT);
+        }
+
+        /** With fewer items the rule is a more specific one. */
+        Matches without(BitSet leftOut) {
+            if (!items.intersects(leftOut)) {
+                return this;
+            }
+            BitSet remaining = (BitSet) items.clone();
+            remaining.andNot(leftOut);
+            return specificity.tier() == Specificity.Tier.EXACT ? new Matches(remaining, specificity) : of(remaining, specificity.tier());
+        }
+    }
+
+    /** One rule of a line. An item may be in several of its matches, of which the best counts. */
+    private record Part(List<Matches> matches, boolean exclusion) {
         boolean understood() {
-            return !items.isEmpty();
+            return !matches.isEmpty();
         }
     }
 
@@ -67,55 +95,77 @@ public final class RuleCompiler<T> {
 
     /** The rule for a chest whose signs together say {@code lines}. */
     public ChestRule<T> compile(List<String> lines) {
-        Map<T, Specificity> accepted = new LinkedHashMap<>();
-        Set<T> excluded = new LinkedHashSet<>();
+        Set<Matches> asked = new LinkedHashSet<>();
+        Map<String, Part> partsByText = new HashMap<>();
+        BitSet excluded = new BitSet();
         List<LineStatus> statuses = new ArrayList<>();
         boolean onlyExclusions = true;
         for (String line : lines) {
-            List<Part<T>> parts = compileLine(line);
+            List<Part> parts = compileLine(line, partsByText);
             statuses.add(status(parts));
-            for (Part<T> part : parts) {
+            for (Part part : parts) {
                 if (part.exclusion()) {
-                    excluded.addAll(part.items().keySet());
+                    part.matches().forEach(matches -> excluded.or(matches.items()));
                 } else {
                     onlyExclusions = false;
-                    part.items().forEach((item, specificity) -> accepted.merge(item, specificity, Specificity::better));
+                    asked.addAll(part.matches());
                 }
             }
         }
         // A misspelt line beside exclusions doesn't count as absent, or a typo would open the chest to everything.
         if (onlyExclusions && !excluded.isEmpty()) {
-            accepted.putAll(everything());
+            asked.add(everything());
         }
-        accepted.keySet().removeAll(excluded);
-        return new ChestRule<>(accepted, lines, statuses);
+        return new ChestRule<>(bestMatches(asked, excluded), lines, statuses);
+    }
+
+    /** Each item with the most specific of the matches it is in. */
+    private Map<T, Specificity> bestMatches(Set<Matches> asked, BitSet excluded) {
+        List<Matches> bestFirst = asked.stream()
+                .map(matches -> matches.without(excluded))
+                .sorted(Comparator.comparing(Matches::specificity).reversed())
+                .toList();
+        Map<T, Specificity> accepted = new LinkedHashMap<>();
+        BitSet done = new BitSet();
+        for (Matches matches : bestFirst) {
+            matches.without(done).items().stream().forEach(position -> accepted.put(vocabulary.item(position).item(), matches.specificity()));
+            done.or(matches.items());
+        }
+        return accepted;
     }
 
     /** What one line matches on its own, before any other line's exclusions. For previews. */
     public Set<T> matches(String line) {
-        Set<T> items = new LinkedHashSet<>();
-        compileLine(line).forEach(part -> items.addAll(part.items().keySet()));
-        return items;
+        BitSet items = new BitSet();
+        compileLine(line, new HashMap<>()).forEach(part -> part.matches().forEach(matches -> items.or(matches.items())));
+        return vocabulary.itemsAt(items);
     }
 
-    private static <T> LineStatus status(List<Part<T>> parts) {
+    private static LineStatus status(List<Part> parts) {
         if (parts.isEmpty()) {
             return LineStatus.BLANK;
         }
         return parts.stream().allMatch(Part::understood) ? LineStatus.UNDERSTOOD : LineStatus.NOT_UNDERSTOOD;
     }
 
-    private List<Part<T>> compileLine(String line) {
-        List<Part<T>> parts = new ArrayList<>();
+    /** @param known parts already compiled for this sign, since nothing keeps a sign from saying the same thing hundreds of times */
+    private List<Part> compileLine(String line, Map<String, Part> known) {
+        if (line.length() > MAX_LINE_LENGTH) {
+            return List.of(new Part(List.of(), false));
+        }
+        List<Part> parts = new ArrayList<>();
         for (String text : stripBorder(line).split(",")) {
             String part = text.strip();
-            if (part.isEmpty()) {
-                continue;
+            if (!part.isEmpty()) {
+                parts.add(known.computeIfAbsent(part, this::compilePart));
             }
-            boolean exclusion = isExclusionMark(part.charAt(0));
-            parts.add(new Part<>(compileExpression(exclusion ? part.substring(1) : part, true), exclusion));
         }
         return parts;
+    }
+
+    private Part compilePart(String text) {
+        boolean exclusion = isExclusionMark(text.charAt(0));
+        return new Part(exclusion ? compileExclusion(text.substring(1), true) : compileExpression(text, true), exclusion);
     }
 
     /** Takes away a decorative frame such as {@code [Logs]} or {@code - Logs -}, which would read as an exclusion. */
@@ -138,8 +188,14 @@ public final class RuleCompiler<T> {
         return character == '-' || character == '!';
     }
 
+    /** "Not the dump" has no meaning, so it counts as not understood instead of as leaving out everything. */
+    private List<Matches> compileExclusion(String expression, boolean aliasesAllowed) {
+        List<Matches> matched = compileExpression(expression, aliasesAllowed);
+        return matched.stream().anyMatch(matches -> matches.specificity().tier() == Specificity.Tier.DUMP) ? List.of() : matched;
+    }
+
     /** What the terms of one rule match together, or nothing if any of them is unknown. */
-    private Map<T, Specificity> compileExpression(String expression, boolean aliasesAllowed) {
+    private List<Matches> compileExpression(String expression, boolean aliasesAllowed) {
         String text = expression.strip();
         if (text.startsWith("=")) {
             return exactly(text.substring(1));
@@ -149,9 +205,10 @@ public final class RuleCompiler<T> {
         }
 
         List<String> words = new ArrayList<>();
-        List<Set<T>> tagged = new ArrayList<>();
-        Set<T> leftOut = new LinkedHashSet<>();
+        List<BitSet> tagged = new ArrayList<>();
+        BitSet leftOut = new BitSet();
         boolean anything = false;
+        boolean dump = false;
         boolean nextIsLeftOut = false;
         for (String term : text.split("\\s+")) {
             boolean exclusion = nextIsLeftOut || !term.isEmpty() && isExclusionMark(term.charAt(0));
@@ -161,44 +218,42 @@ public final class RuleCompiler<T> {
                 continue;
             }
             if (exclusion) {
-                Map<T, Specificity> items = compileExpression(body, aliasesAllowed);
-                if (items.isEmpty()) {
-                    return Map.of();
+                List<Matches> matched = compileExclusion(body, aliasesAllowed);
+                if (matched.isEmpty()) {
+                    return List.of();
                 }
-                leftOut.addAll(items.keySet());
+                matched.forEach(matches -> leftOut.or(matches.items()));
             } else if (body.equals("*")) {
                 anything = true;
+            } else if (body.equalsIgnoreCase(DUMP)) {
+                dump = true;
             } else if (body.startsWith("#")) {
-                Set<T> items = tagItems(body.substring(1));
+                BitSet items = tagItems(body.substring(1));
                 if (items.isEmpty()) {
-                    return Map.of();
+                    return List.of();
                 }
                 tagged.add(items);
             } else if (body.contains(":")) {
-                ItemVocabulary.Entry<T> entry = entryById(body);
-                return entry == null ? Map.of() : Map.of(entry.item(), Specificity.EXACT);
+                return exactMatch(positionById(body));
             } else {
                 words.addAll(Words.split(body));
             }
         }
 
-        dropIgnoredWords(words, !tagged.isEmpty());
-        Map<T, Specificity> matched;
-        if (!tagged.isEmpty()) {
+        dropIgnoredWords(words, dump || !tagged.isEmpty());
+        List<Matches> matched;
+        if (dump) {
+            // A whole chest is a dump or it isn't, and a group in the settings can't be one.
+            boolean alone = aliasesAllowed && tagged.isEmpty() && words.isEmpty();
+            matched = alone ? List.of(Matches.of(vocabulary.allItems(), Specificity.Tier.DUMP)) : List.of();
+        } else if (!tagged.isEmpty()) {
             matched = matchTags(tagged, words, aliasesAllowed);
         } else if (!words.isEmpty()) {
             matched = matchWords(words, aliasesAllowed);
         } else {
-            matched = anything ? everything() : Map.of();
+            matched = anything ? List.of(everything()) : List.of();
         }
-        if (leftOut.isEmpty()) {
-            return matched;
-        }
-        Map<T, Specificity> remaining = new LinkedHashMap<>(matched);
-        remaining.keySet().removeAll(leftOut);
-        remaining.replaceAll((item, specificity) -> specificity.tier() == Specificity.Tier.EXACT
-                ? specificity : new Specificity(specificity.tier(), remaining.size()));
-        return remaining;
+        return matched.stream().map(matches -> matches.without(leftOut)).filter(matches -> !matches.items().isEmpty()).toList();
     }
 
     private void dropIgnoredWords(List<String> words, boolean otherTerms) {
@@ -209,28 +264,31 @@ public final class RuleCompiler<T> {
         }
     }
 
-    private Map<T, Specificity> everything() {
-        return ranked(vocabulary.all(), Specificity.Tier.ANYTHING);
+    private Matches everything() {
+        return Matches.of(vocabulary.allItems(), Specificity.Tier.ANYTHING);
     }
 
-    private Map<T, Specificity> exactly(String name) {
-        ItemVocabulary.Entry<T> byId = entryById(name.strip());
-        if (byId != null) {
-            return Map.of(byId.item(), Specificity.EXACT);
+    private static List<Matches> exactMatch(int position) {
+        return position < 0 ? List.of() : List.of(Matches.exactly(position));
+    }
+
+    private List<Matches> exactly(String name) {
+        int byId = positionById(name.strip());
+        if (byId >= 0) {
+            return exactMatch(byId);
         }
         List<String> words = Words.split(name);
-        T item = words.isEmpty() ? null : itemNamed(words, vocabulary.all());
-        return item == null ? Map.of() : Map.of(item, Specificity.EXACT);
+        return words.isEmpty() ? List.of() : exactMatch(itemNamed(words, withWords(words, false)));
     }
 
-    private ItemVocabulary.Entry<T> entryById(String id) {
+    private int positionById(String id) {
         int colon = id.indexOf(':');
-        return colon < 0 ? null : vocabulary.byId(id.substring(0, colon).toLowerCase(Locale.ROOT), id.substring(colon + 1).toLowerCase(Locale.ROOT));
+        return colon < 0 ? -1 : vocabulary.byId(id.substring(0, colon).toLowerCase(Locale.ROOT), id.substring(colon + 1).toLowerCase(Locale.ROOT));
     }
 
-    private Set<T> tagItems(String tag) {
+    private BitSet tagItems(String tag) {
         String id = tag.toLowerCase(Locale.ROOT);
-        Set<T> items = vocabulary.tagged(id);
+        BitSet items = vocabulary.tagged(id);
         if (items.isEmpty()) {
             items = vocabulary.tagged(id + "s");
         }
@@ -242,78 +300,68 @@ public final class RuleCompiler<T> {
         return items;
     }
 
-    private Map<T, Specificity> matchTags(List<Set<T>> tagged, List<String> words, boolean aliasesAllowed) {
-        Set<T> common = new LinkedHashSet<>(tagged.getFirst());
-        tagged.forEach(common::retainAll);
-        for (String word : words) {
-            common.retainAll(itemsForWord(word, aliasesAllowed));
-        }
-        boolean narrow = tagged.size() + words.size() > 1 || common.size() <= NARROW_TAG_LIMIT;
-        return ranked(common, narrow ? Specificity.Tier.NARROW : Specificity.Tier.BROAD);
+    private List<Matches> matchTags(List<BitSet> tagged, List<String> words, boolean aliasesAllowed) {
+        BitSet common = withWords(words, aliasesAllowed);
+        tagged.forEach(common::and);
+        return List.of(Matches.of(common, Specificity.Tier.MATCHING));
     }
 
-    private Map<T, Specificity> matchWords(List<String> words, boolean aliasesAllowed) {
-        AliasItems<T> wholeAlias = aliasesAllowed ? alias(String.join(" ", words)) : null;
-        Set<T> common = null;
-        for (String word : words) {
-            Set<T> items = words.size() == 1 ? vocabulary.withWord(word) : itemsForWord(word, aliasesAllowed);
-            if (common == null) {
-                common = new LinkedHashSet<>(items);
-            } else {
-                common.retainAll(items);
-            }
+    private List<Matches> matchWords(List<String> words, boolean aliasesAllowed) {
+        AliasItems wholeAlias = aliasesAllowed ? alias(String.join(" ", words)) : null;
+        BitSet common = withWords(words, aliasesAllowed && words.size() > 1);
+        List<Matches> matched = new ArrayList<>(exactMatch(itemNamed(words, common)));
+        if (wholeAlias != null && wholeAlias.everything()) {
+            matched.add(Matches.of(wholeAlias.items(), Specificity.Tier.ANYTHING));
+        } else if (wholeAlias != null) {
+            common.or(wholeAlias.items());
         }
-
-        Map<T, Specificity> matched = new LinkedHashMap<>();
-        if (wholeAlias != null) {
-            matched.putAll(ranked(wholeAlias.items(), wholeAlias.everything() ? Specificity.Tier.ANYTHING : Specificity.Tier.ALIAS));
-        }
-        Specificity.Tier tier = words.size() > 1 ? Specificity.Tier.NARROW : Specificity.Tier.BROAD;
-        ranked(common, tier).forEach((item, specificity) -> matched.merge(item, specificity, Specificity::better));
-        T named = itemNamed(words, common);
-        if (named != null) {
-            matched.put(named, Specificity.EXACT);
-        }
+        matched.add(Matches.of(common, Specificity.Tier.MATCHING));
         return matched;
     }
 
-    private Set<T> itemsForWord(String word, boolean aliasesAllowed) {
-        Set<T> items = vocabulary.withWord(word);
-        AliasItems<T> alias = aliasesAllowed ? alias(word) : null;
-        if (alias != null) {
-            items.addAll(alias.items());
+    /** The items all these words fit; a set of its own that may be changed. */
+    private BitSet withWords(List<String> words, boolean aliasesAllowed) {
+        BitSet common = (BitSet) vocabulary.allItems().clone();
+        for (String word : words) {
+            BitSet items = vocabulary.withWord(word);
+            AliasItems alias = aliasesAllowed ? alias(word) : null;
+            if (alias != null) {
+                items = (BitSet) items.clone();
+                items.or(alias.items());
+            }
+            common.and(items);
         }
-        return items;
+        return common;
     }
 
     /**
-     * The one item these words name. The id as written comes first, so "bricks" is the block and "brick" the item;
-     * then the id with plurals ignored; then the English name, if only one item has it.
+     * The position of the one item these words name, or -1. The id as written comes first, so "bricks" is the block
+     * and "brick" the item; then the id with plurals ignored; then the English name, if only one item has it.
      */
-    private T itemNamed(List<String> words, Set<T> candidates) {
-        T byId = null;
-        T byName = null;
+    private int itemNamed(List<String> words, BitSet candidates) {
+        int byId = -1;
+        int byName = -1;
         int sameName = 0;
-        for (T item : candidates) {
-            ItemVocabulary.Entry<T> entry = vocabulary.entry(item);
+        for (int position = candidates.nextSetBit(0); position >= 0; position = candidates.nextSetBit(position + 1)) {
+            ItemVocabulary.Entry<T> entry = vocabulary.item(position);
             if (entry.idWords().equals(words)) {
-                return item;
+                return position;
             }
-            if (byId == null && Words.samePhrase(entry.idWords(), words)) {
-                byId = item;
+            if (byId < 0 && Words.samePhrase(entry.idWords(), words)) {
+                byId = position;
             }
             if (Words.samePhrase(entry.nameWords(), words)) {
-                byName = item;
+                byName = position;
                 sameName++;
             }
         }
-        if (byId != null) {
+        if (byId >= 0) {
             return byId;
         }
-        return sameName == 1 ? byName : null;
+        return sameName == 1 ? byName : -1;
     }
 
-    private AliasItems<T> alias(String name) {
+    private AliasItems alias(String name) {
         for (String form : Words.forms(name)) {
             String alias = aliasNamesByForm.get(form);
             if (alias != null) {
@@ -324,9 +372,9 @@ public final class RuleCompiler<T> {
     }
 
     /** An alias's own rules cannot use aliases, so the table can never loop. */
-    private AliasItems<T> resolveAlias(String alias) {
-        Set<T> items = new LinkedHashSet<>();
-        Set<T> excluded = new LinkedHashSet<>();
+    private AliasItems resolveAlias(String alias) {
+        BitSet items = new BitSet();
+        BitSet excluded = new BitSet();
         boolean everything = false;
         for (String rule : aliases.get(alias)) {
             String text = rule.strip();
@@ -335,17 +383,10 @@ public final class RuleCompiler<T> {
             }
             everything |= text.equals("*");
             boolean exclusion = isExclusionMark(text.charAt(0));
-            Set<T> matched = compileExpression(exclusion ? text.substring(1) : text, false).keySet();
-            (exclusion ? excluded : items).addAll(matched);
+            BitSet target = exclusion ? excluded : items;
+            compileExpression(exclusion ? text.substring(1) : text, false).forEach(matches -> target.or(matches.items()));
         }
-        items.removeAll(excluded);
-        return items.isEmpty() ? null : new AliasItems<>(items, everything);
-    }
-
-    private static <T> Map<T, Specificity> ranked(Set<T> items, Specificity.Tier tier) {
-        Specificity specificity = new Specificity(tier, items.size());
-        Map<T, Specificity> ranked = new LinkedHashMap<>();
-        items.forEach(item -> ranked.put(item, specificity));
-        return ranked;
+        items.andNot(excluded);
+        return items.isEmpty() ? null : new AliasItems(items, everything);
     }
 }

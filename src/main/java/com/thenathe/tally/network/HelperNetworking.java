@@ -3,6 +3,7 @@ package com.thenathe.tally.network;
 import com.google.gson.Gson;
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.rules.RuleCompiler;
 import com.thenathe.tally.storage.Storage;
 import com.thenathe.tally.storage.StorageIndex;
 import java.util.ArrayList;
@@ -34,7 +35,6 @@ public final class HelperNetworking {
     private static final Logger LOGGER = LoggerFactory.getLogger(Tally.ID);
     private static final Gson GSON = new Gson();
     private static final int MAX_JSON_LENGTH = 1 << 17;
-    private static final int MAX_LINE_LENGTH = 384;
     private static final int MAX_LINES_PER_CHEST = 64;
     private static final int MAX_NEARBY_CHESTS = 32;
     private static final int TICKS_BETWEEN_REQUESTS = 10;
@@ -80,7 +80,7 @@ public final class HelperNetworking {
         public static final Type<NearbyRules> TYPE = new Type<>(Tally.id("nearby_rules"));
         static final StreamCodec<RegistryFriendlyByteBuf, NearbyRules> CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, NearbyRules::sign,
-                ByteBufCodecs.stringUtf8(MAX_LINE_LENGTH).apply(ByteBufCodecs.list(MAX_LINES_PER_CHEST)).apply(ByteBufCodecs.list(MAX_NEARBY_CHESTS)),
+                ByteBufCodecs.stringUtf8(RuleCompiler.MAX_LINE_LENGTH).apply(ByteBufCodecs.list(MAX_LINES_PER_CHEST)).apply(ByteBufCodecs.list(MAX_NEARBY_CHESTS)),
                 NearbyRules::chests,
                 NearbyRules::new);
 
@@ -144,7 +144,7 @@ public final class HelperNetworking {
                 .filter(storage -> storage.rule() != null && storage.isDestination() && !storage.pos().equals(own.pos()))
                 .sorted(Comparator.comparingDouble(storage -> storage.pos().distSqr(own.pos())))
                 .map(storage -> writtenLines(storage.rule().lines()))
-                .filter(lines -> lines.size() <= MAX_LINES_PER_CHEST && lines.stream().allMatch(line -> line.length() <= MAX_LINE_LENGTH))
+                .filter(lines -> lines.size() <= MAX_LINES_PER_CHEST && lines.stream().allMatch(line -> line.length() <= RuleCompiler.MAX_LINE_LENGTH))
                 .limit(MAX_NEARBY_CHESTS)
                 .toList();
     }

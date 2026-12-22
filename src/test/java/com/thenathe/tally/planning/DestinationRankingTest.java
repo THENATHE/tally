@@ -23,12 +23,12 @@ class DestinationRankingTest {
 
     @Test
     void theWholeOrder() {
-        assertEquals(List.of("exact", "unsigned with item", "narrow", "broad", "alias", "catch-all", "empty"), order(
+        assertEquals(List.of("exact", "unsigned with item", "narrow", "broad", "dump", "catch-all", "empty"), order(
                 unsigned("empty", false, true, 64, 1),
                 signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
-                signed("alias", Tier.ALIAS, 40, true, 64, 1),
-                signed("broad", Tier.BROAD, 30, true, 64, 1),
-                signed("narrow", Tier.NARROW, 2, false, 64, 1),
+                signed("dump", Tier.DUMP, 1500, true, 64, 1),
+                signed("broad", Tier.MATCHING, 30, true, 64, 1),
+                signed("narrow", Tier.MATCHING, 2, false, 64, 1),
                 unsigned("unsigned with item", true, false, 64, 1),
                 signed("exact", Tier.EXACT, 1, false, 64, 900)));
     }
@@ -38,7 +38,36 @@ class DestinationRankingTest {
         assertEquals(List.of("spruce", "overflow"), order(
                 signed("spruce logs", Tier.EXACT, 1, true, 0, 1),
                 signed("overflow", Tier.ANYTHING, 1500, false, 64, 1),
-                signed("spruce", Tier.BROAD, 30, false, 12, 1)));
+                signed("spruce", Tier.MATCHING, 30, false, 12, 1)));
+    }
+
+    @Test
+    void whatNoSignAsksForGoesToTheDumpFirst() {
+        assertEquals(List.of("near dump", "far dump", "unsigned with item", "catch-all", "empty"), order(
+                unsigned("empty", false, true, 64, 1),
+                signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
+                unsigned("unsigned with item", true, false, 64, 1),
+                signed("far dump", Tier.DUMP, 1500, false, 64, 900),
+                signed("near dump", Tier.DUMP, 1500, false, 64, 400),
+                signed("planks", null, 0, false, 64, 1)));
+    }
+
+    @Test
+    void aFullDumpChangesNothing() {
+        assertEquals(List.of("unsigned with item", "catch-all", "empty"), order(
+                unsigned("empty", false, true, 64, 1),
+                signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
+                unsigned("unsigned with item", true, false, 64, 1),
+                signed("dump", Tier.DUMP, 1500, true, 0, 1)));
+    }
+
+    @Test
+    void whatASignAsksForFindsItsUsualChestsBeforeTheDump() {
+        assertEquals(List.of("unsigned with item", "dump", "catch-all"), order(
+                signed("dump", Tier.DUMP, 1500, true, 64, 1),
+                signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
+                unsigned("unsigned with item", true, false, 64, 1),
+                signed("full", Tier.MATCHING, 30, true, 0, 1)));
     }
 
     @Test
@@ -49,18 +78,18 @@ class DestinationRankingTest {
     }
 
     @Test
-    void fewerItemsWinInsideATier() {
+    void fewerItemsWin() {
         assertEquals(List.of("small", "large"), order(
-                signed("large", Tier.BROAD, 200, true, 64, 1),
-                signed("small", Tier.BROAD, 20, false, 64, 900)));
+                signed("large", Tier.MATCHING, 200, true, 64, 1),
+                signed("small", Tier.MATCHING, 20, false, 64, 900)));
     }
 
     @Test
     void equalsGoToTheChestThatHasItThenTheNearest() {
         assertEquals(List.of("has it", "near", "far"), order(
-                signed("far", Tier.BROAD, 20, false, 64, 50),
-                signed("near", Tier.BROAD, 20, false, 64, 5),
-                signed("has it", Tier.BROAD, 20, true, 64, 90)));
+                signed("far", Tier.MATCHING, 20, false, 64, 50),
+                signed("near", Tier.MATCHING, 20, false, 64, 5),
+                signed("has it", Tier.MATCHING, 20, true, 64, 90)));
         assertEquals(List.of("near", "far"), order(unsigned("far", true, false, 64, 9), unsigned("near", true, false, 1, 4)));
     }
 }

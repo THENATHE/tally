@@ -186,6 +186,20 @@ public final class TallyQa implements FabricClientGameTest {
         openSign();
         qa.check("the coloured text comes back plain", typed().equals(text), typed());
         press(InputConstants.KEY_ESCAPE);
+
+        qa.section("a dump");
+        placeSignedChest(qa::console);
+        openSign();
+        type("#du");
+        press(InputConstants.KEY_TAB);
+        qa.check("Tab completes #Dump", typed().getFirst().equals("#Dump"), typed());
+        qa.screenshot("07-helper-dump");
+        qa.overlay();
+        press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(15);
+        qa.check("the dump line has the working colour", Integer.valueOf(WORKING_COLOR).equals(colorOf(signLines(SIGN).getFirst())), signLines(SIGN));
+        qa.check("the action bar explains the dump", QaMessages.takeOverlay().contains("Golems sort here: everything no other sign asks for"), "");
+        qa.screenshot("08-dump-sign");
     }
 
     // ---- without Tally on the server --------------------------------------------------------------------------

@@ -78,7 +78,7 @@ public final class TallyCommand {
                     ? "A barrel without a rule sign: golems leave it alone."
                     : "No rule: takes items it already holds, or anything while it's empty.");
         }
-        MutableComponent text = Component.literal("Accepts " + rule.accepted().size() + " items: ").append(RuleSummary.describe(rule, NAMES_SHOWN));
+        MutableComponent text = Component.literal(rule.isDump() ? "A dump, accepts: " : "Accepts " + rule.accepted().size() + " items: ").append(RuleSummary.describe(rule, NAMES_SHOWN));
         List<LineStatus> statuses = rule.statuses();
         for (int line = 0; line < statuses.size(); line++) {
             if (statuses.get(line) == LineStatus.NOT_UNDERSTOOD) {

@@ -97,11 +97,11 @@ class RuleCompilerTest {
     @Test
     void anIdAsWrittenIsExactBeforePluralsAre() {
         assertEquals(Tier.EXACT, tier("bricks", "Bricks"));
-        assertEquals(Tier.BROAD, tier("brick", "Bricks"));
+        assertEquals(Tier.MATCHING, tier("brick", "Bricks"));
         assertEquals(Tier.EXACT, tier("brick", "Brick"));
-        assertEquals(Tier.BROAD, tier("bricks", "Brick"));
+        assertEquals(Tier.MATCHING, tier("bricks", "Brick"));
         assertEquals(Tier.EXACT, tier("spruce_log", "spruce logs"));
-        assertEquals(Tier.NARROW, tier("stripped_spruce_log", "spruce logs"));
+        assertEquals(Tier.MATCHING, tier("stripped_spruce_log", "spruce logs"));
     }
 
     @Test
@@ -130,15 +130,15 @@ class RuleCompilerTest {
         assertTrue(accepted("#ores").contains("iron_ore"));
         assertEquals(accepted("#c:ores"), accepted("#ores"));
         assertFalse(rule("#nothing").isRule());
-        assertEquals(Tier.BROAD, tier("oak_log", "#logs"));
-        assertEquals(Tier.NARROW, tier("spruce_log", "#spruce_logs"));
-        assertEquals(Tier.NARROW, tier("red_wool", "#wool"));
+        assertEquals(Tier.MATCHING, tier("oak_log", "#logs"));
+        assertEquals(Tier.MATCHING, tier("spruce_log", "#spruce_logs"));
+        assertEquals(Tier.MATCHING, tier("red_wool", "#wool"));
     }
 
     @Test
     void tagsAndWordsCombine() {
         assertEquals(Set.of("spruce_planks"), accepted("#planks spruce"));
-        assertEquals(Tier.NARROW, tier("spruce_planks", "spruce #planks"));
+        assertEquals(Tier.MATCHING, tier("spruce_planks", "spruce #planks"));
     }
 
     @Test
@@ -177,7 +177,7 @@ class RuleCompilerTest {
 
     @Test
     void anyTextCompilesTheSameWayTwice() {
-        String[] pieces = {"spruce", "Logs", "-", "!", "#", "#logs", "=", "\"", "*", ",", " ", ":", "minecraft:", "stone", "\u00e9\u00df", "\u6728", "\ud83d\ude00",
+        String[] pieces = {"spruce", "#Dump", "#dump ", "tulip", "Logs", "-", "!", "#", "#logs", "=", "\"", "*", ",", " ", ":", "minecraft:", "stone", "\u00e9\u00df", "\u6728", "\ud83d\ude00",
                 "\ud83d", "'", "[", "]", "food", "torches", "glass", "leaves", "\t", "\u0130", "all", "x".repeat(300)};
         Random random = new Random(7);
         for (int round = 0; round < 3000; round++) {
@@ -200,14 +200,15 @@ class RuleCompilerTest {
     }
 
     @Test
-    void aliasesRankBelowRealWords() {
-        assertEquals(Tier.ALIAS, tier("bread", "Food"));
-        assertEquals(Tier.ALIAS, tier("lever", "Redstone"));
+    void aliasesRankByWhatTheyMatch() {
+        assertEquals(Tier.MATCHING, tier("bread", "Food"));
+        assertEquals(Tier.MATCHING, tier("lever", "Redstone"));
         assertEquals(Tier.EXACT, tier("redstone", "Redstone"));
-        assertEquals(Tier.BROAD, tier("redstone_torch", "Redstone"));
-        assertEquals(Tier.BROAD, tier("repeater", "Redstone"), "its name is Redstone Repeater");
+        assertEquals(Tier.MATCHING, tier("redstone_torch", "Redstone"));
+        assertEquals(Tier.MATCHING, tier("repeater", "Redstone"), "its name is Redstone Repeater");
         assertEquals(Set.of("bone", "string"), accepted("Mob drops"));
-        assertMoreSpecific("golden_apple", "golden", "food");
+        assertMoreSpecific("golden_apple", "food", "golden");
+        assertMoreSpecific("bone", "mob drops", "#dump");
         assertMoreSpecific("bread", "food", "*");
     }
 
@@ -238,9 +239,86 @@ class RuleCompilerTest {
     }
 
     @Test
+    void theNarrowerRuleWinsWhateverItIsMadeOf() {
+        assertTrue(accepted("#small_flowers").containsAll(accepted("Tulip")));
+        assertMoreSpecific("red_tulip", "Tulip", "#small_flowers");
+        assertMoreSpecific("poppy", "Poppy", "#small_flowers");
+        assertMoreSpecific("spruce_planks", "#planks", "spruce");
+        assertMoreSpecific("cherry_log", "#logs", "wood");
+        assertMoreSpecific("cherry_log", "cherry", "#logs");
+        assertMoreSpecific("red_wool", "#wool", "red blue block -red blue, red");
+        assertMoreSpecific("bread", "food", "#c:edible");
+        assertMoreSpecific("carrot", "#root_vegetables", "food");
+    }
+
+    @Test
+    void aRuleNeverLosesToOneThatCoversItAndMore() {
+        List<String> rules = List.of("tulip", "#small_flowers", "red", "red tulip", "#wool", "wool", "red wool", "spruce", "spruce logs", "#spruce_logs", "#logs", "logs",
+                "wood", "spruce wood", "food", "#c:foods", "apple", "tools", "iron tools", "iron", "redstone", "mob drops", "spruce -leaves", "#planks spruce",
+                "*", "* -dirt", "-leaves", "=spruce_log", "bricks", "brick");
+        for (String narrow : rules) {
+            for (String wide : rules) {
+                Set<String> covered = accepted(narrow);
+                if (covered.size() == accepted(wide).size() || !accepted(wide).containsAll(covered)) {
+                    continue;
+                }
+                for (String item : covered) {
+                    // Only naming the item itself comes before that.
+                    if (tier(item, wide) != Tier.EXACT) {
+                        assertMoreSpecific(item, narrow, wide);
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    void exclusionsOnOtherLinesMakeARuleNarrowerToo() {
+        assertEquals(rule("Spruce -leaves").accepted(), rule("Spruce", "-leaves").accepted());
+    }
+
+    @Test
+    void dumpTakesEverythingJustAboveTheCatchAll() {
+        for (String line : List.of("#Dump", "#dump", "#DUMP", "[#Dump]", "#Dump all")) {
+            assertTrue(rule(line).isDump(), line);
+            assertEquals(GameItems.VOCABULARY.all(), accepted(line), line);
+        }
+        assertMoreSpecific("stone", "#Dump", "*");
+        assertMoreSpecific("stone", "#Dump", "-leaves");
+        assertMoreSpecific("spruce_stairs", "wood, spruce", "#Dump");
+        assertFalse(rule("*").isDump());
+        assertTrue(rule("*", "#Dump").isDump());
+    }
+
+    @Test
+    void dumpGoesWithOtherRulesAndExclusions() {
+        assertEquals(Tier.EXACT, tier("sand", "Sand", "#Dump"));
+        assertEquals(Tier.DUMP, tier("stone", "Sand", "#Dump"));
+        for (ChestRule<String> rule : List.of(rule("#Dump", "-leaves"), rule("#Dump -leaves"), rule("#Dump, -leaves"))) {
+            assertNull(rule.specificityOf("oak_leaves"), rule.lines().toString());
+            assertEquals(Tier.DUMP, rule.specificityOf("stone").tier(), rule.lines().toString());
+        }
+    }
+
+    @Test
+    void dumpIsOnlyADumpOnItsOwn() {
+        for (String line : List.of("#Dump spruce", "#Dump #logs", "-#Dump", "* -#dump", "#minecraft:dump", "dump")) {
+            assertEquals(List.of(LineStatus.NOT_UNDERSTOOD), rule(line).statuses(), line);
+        }
+        RuleCompiler<String> withAlias = new RuleCompiler<>(GameItems.VOCABULARY, Map.of("rest", List.of("#dump")), Set.of());
+        assertFalse(withAlias.compile(List.of("rest")).isRule());
+    }
+
+    @Test
+    void aLineNobodyCouldTypeIsNotRead() {
+        assertTrue(rule("sand" + " ".repeat(RuleCompiler.MAX_LINE_LENGTH - 4)).isRule());
+        assertFalse(rule("sand" + " ".repeat(RuleCompiler.MAX_LINE_LENGTH - 3)).isRule());
+    }
+
+    @Test
     void theBestLineOfAChestCounts() {
         assertEquals(Tier.EXACT, tier("spruce_log", "*", "spruce", "=spruce_log"));
-        assertEquals(Tier.BROAD, tier("spruce_stairs", "*", "spruce", "=spruce_log"));
+        assertEquals(Tier.MATCHING, tier("spruce_stairs", "*", "spruce", "=spruce_log"));
     }
 
     @Test
@@ -287,6 +365,9 @@ class RuleCompilerTest {
         assertTrue(lines(completions.complete("Spruce pl", 6)).contains("Spruce planks"));
         assertTrue(lines(completions.complete("#lo", 6)).contains("#logs"));
         assertTrue(lines(completions.complete("fo", 6)).contains("food"));
+        assertEquals("#Dump", lines(completions.complete("#", 6)).getFirst());
+        assertEquals("#Dump", lines(completions.complete("#du", 6)).getFirst());
+        assertFalse(lines(completions.complete("-#d", 6)).contains("-#Dump"));
         assertTrue(lines(completions.complete("-lea", 6)).contains("-leaves"));
         assertTrue(lines(completions.complete("spruce -le", 6)).contains("spruce -leaves"));
         assertTrue(lines(completions.complete("sand, gra", 6)).contains("sand, gravel"));

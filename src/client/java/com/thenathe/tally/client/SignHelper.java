@@ -49,7 +49,7 @@ final class SignHelper {
     private static final int ITEM_SIZE = 16;
     private static final int SUGGESTIONS = 8;
     private static final int NAMES_SHOWN = 4;
-    private static final int CHEAT_SHEET_LINES = 9;
+    private static final int CHEAT_SHEET_LINES = 10;
 
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFC8C8C8;
@@ -61,8 +61,11 @@ final class SignHelper {
     /** The helper on the open screen, for the server's answer to find. */
     private static SignHelper active;
 
-    /** @param leavesOut whether the line keeps its items out of the chest */
-    private record LinePreview(String text, LineStatus status, List<Item> items, boolean leavesOut) {
+    /**
+     * @param items     what the line matches; empty for a dump, which depends on every other sign
+     * @param leavesOut whether the line keeps its items out of the chest
+     */
+    private record LinePreview(String text, LineStatus status, List<Item> items, boolean leavesOut, boolean dump) {
     }
 
     /** A suggestion where it was last drawn. */
@@ -165,9 +168,9 @@ final class SignHelper {
         for (String line : text) {
             if (!line.isBlank()) {
                 ChestRule<Item> alone = ServerRules.rules().rule(List.of(line));
-                List<Item> items = List.copyOf(ServerRules.rules().compiler().matches(line));
+                List<Item> items = alone.isDump() ? List.of() : List.copyOf(ServerRules.rules().compiler().matches(line));
                 boolean leavesOut = !items.isEmpty() && items.stream().allMatch(item -> alone.specificityOf(item) == null);
-                previews.add(new LinePreview(line, alone.statuses().getFirst(), items, leavesOut));
+                previews.add(new LinePreview(line, alone.statuses().getFirst(), items, leavesOut, alone.isDump()));
             }
         }
         describeChest(ServerRules.rules().rule(allLinesOnChest(text)));
@@ -190,7 +193,7 @@ final class SignHelper {
             result = Component.translatable("tally.helper.no_rule");
             return;
         }
-        result = rule.hasCatchAll()
+        result = rule.hasCatchAll() || rule.isDump()
                 ? Component.translatable("tally.helper.accepts_rest", RuleSummary.describe(rule, NAMES_SHOWN))
                 : Component.translatable("tally.helper.accepts", itemCount(rule.accepted().size()), RuleSummary.describe(rule, NAMES_SHOWN));
 
@@ -345,6 +348,9 @@ final class SignHelper {
     }
 
     private static Component countOf(LinePreview preview) {
+        if (preview.dump()) {
+            return Component.translatable("tally.helper.dump");
+        }
         int items = preview.items().size();
         return preview.leavesOut() ? Component.translatable("tally.helper.left_out", items) : itemCount(items);
     }

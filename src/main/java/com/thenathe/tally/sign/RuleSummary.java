@@ -18,7 +18,7 @@ public final class RuleSummary {
     /** "Spruce Log, Stripped Spruce Log, Spruce Planks +12 more", the most specifically asked for first. */
     public static MutableComponent describe(ChestRule<Item> rule, int namesShown) {
         List<Item> named = rule.accepted().entrySet().stream()
-                .filter(entry -> entry.getValue().tier() != Specificity.Tier.ANYTHING)
+                .filter(entry -> entry.getValue().tier().compareTo(Specificity.Tier.DUMP) > 0)
                 .sorted(Map.Entry.<Item, Specificity>comparingByValue().reversed()
                         .thenComparing(entry -> BuiltInRegistries.ITEM.getKey(entry.getKey()).getPath().length())
                         .thenComparing(entry -> BuiltInRegistries.ITEM.getKey(entry.getKey()), Comparator.naturalOrder()))
@@ -34,7 +34,9 @@ public final class RuleSummary {
         if (named.size() > namesShown) {
             text.append(" +" + (named.size() - namesShown) + " more");
         }
-        if (rule.hasCatchAll()) {
+        if (rule.isDump()) {
+            text.append(named.isEmpty() ? "everything no other sign asks for" : ", and everything no other sign asks for");
+        } else if (rule.hasCatchAll()) {
             text.append(named.isEmpty() ? "whatever has no better chest" : ", and whatever has no better chest");
         } else if (named.isEmpty()) {
             text.append("nothing");

@@ -40,6 +40,9 @@ final class GameItems {
         tagPatterns.put("minecraft:planks", ".*_planks");
         tagPatterns.put("minecraft:spruce_logs", "(stripped_)?spruce_(log|wood)");
         tagPatterns.put("minecraft:wool", ".*_wool");
+        tagPatterns.put("minecraft:small_flowers", ".*_tulip|dandelion|poppy|blue_orchid|allium|azure_bluet|oxeye_daisy|cornflower|lily_of_the_valley|wither_rose|torchflower");
+        tagPatterns.put("c:edible", "apple|golden_apple|bread|cooked_.*|cookie|carrot|potato|baked_potato|melon_slice|sweet_berries|honey_bottle");
+        tagPatterns.put("c:root_vegetables", "carrot|potato|beetroot");
         tagPatterns.put("c:ores", ".*_ore|ancient_debris");
         tagPatterns.put("c:foods", "apple|golden_apple|bread|cooked_.*|cookie|carrot|potato|baked_potato");
         tagPatterns.put("c:tools", ".*_(pickaxe|axe|shovel|hoe)");

@@ -48,6 +48,10 @@ public final class RuleCompletions<T> {
 
         Set<String> endings = new LinkedHashSet<>();
         if (partial.startsWith("#")) {
+            boolean onItsOwn = line.substring(comma).strip().startsWith("#");
+            if (onItsOwn && "#dump".startsWith(partial)) {
+                endings.add("#Dump");
+            }
             endings.addAll(tagsStartingWith(partial.substring(1)));
         } else if (partial.contains("_") || partial.contains(":")) {
             endings.addAll(idsStartingWith(partial));

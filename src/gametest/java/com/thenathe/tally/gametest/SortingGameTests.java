@@ -262,4 +262,63 @@ public class SortingGameTests {
         yard.golem(5, 6);
         helper.succeedWhen(() -> helper.assertValueEqual(yard.count(chest, Items.COBBLESTONE), 16, "vanilla's sixteen at a time"));
     }
+
+    @GameTest(environment = "tally:dump_unasked", maxTicks = 1500)
+    public void whatNoSignAsksForGoesToTheDump(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        yard.copperChest(3, 0, 3, stack(Items.DIRT, 64));
+        yard.chest(5, 0, 3, stack(Items.DIRT, 1));
+        yard.chest(7, 0, 3);
+        yard.sign(yard.chest(9, 0, 3), "*");
+        yard.sign(yard.chest(11, 0, 3), "Spruce");
+        BlockPos dump = yard.container(Blocks.BARREL, 9, 0, 9);
+        yard.sign(dump, "#Dump");
+        yard.golem(5, 6);
+        helper.succeedWhen(() -> helper.assertValueEqual(yard.count(dump, Items.DIRT), 64, "dirt in the dump"));
+    }
+
+    @GameTest(environment = "tally:dump_asked", maxTicks = 1500)
+    public void whatASignAsksForIgnoresTheDump(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        yard.copperChest(3, 0, 3, stack(Items.SPRUCE_STAIRS, 64));
+        yard.sign(yard.chest(5, 0, 3, stack(Items.SPRUCE_STAIRS, 1)), "#dump");
+        BlockPos spruce = yard.chest(9, 0, 9);
+        yard.sign(spruce, "Spruce");
+        yard.golem(5, 6);
+        helper.succeedWhen(() -> helper.assertValueEqual(yard.count(spruce, Items.SPRUCE_STAIRS), 64, "stairs in the spruce chest"));
+    }
+
+    @GameTest(environment = "tally:dump_full", maxTicks = 1500)
+    public void aFullDumpOverflowsAsIfItWereNotThere(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        yard.copperChest(3, 0, 3, stack(Items.DIRT, 64));
+        BlockPos dump = yard.chest(5, 0, 3);
+        for (int slot = 0; slot < 27; slot++) {
+            yard.open(dump).setItem(slot, stack(Items.DIRT, slot == 0 ? 44 : 64));
+        }
+        yard.sign(dump, "#Dump");
+        yard.sign(yard.chest(7, 0, 3), "*");
+        BlockPos usual = yard.chest(9, 0, 9, stack(Items.DIRT, 1));
+        yard.golem(5, 6);
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(yard.count(dump, Items.DIRT), 27 * 64, "dirt in the dump");
+            helper.assertValueEqual(yard.count(usual, Items.DIRT), 45, "dirt in the chest that had some");
+        });
+    }
+
+    @GameTest(environment = "tally:dump_exclusion", maxTicks = 1500)
+    public void aDumpKeepsToItsExclusions(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        BlockPos source = yard.copperChest(3, 0, 3, stack(Items.OAK_LEAVES, 64), stack(Items.DIRT, 64), stack(Items.SAND, 64));
+        BlockPos dump = yard.chest(5, 0, 3);
+        yard.sign(dump, "#Dump", "-leaves", "Sand");
+        yard.golem(5, 6);
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(yard.count(dump, Items.DIRT), 64, "dirt in the dump");
+                    helper.assertValueEqual(yard.count(dump, Items.SAND), 64, "sand in the dump, which also asks for it");
+                })
+                .thenExecuteFor(100, () -> helper.assertValueEqual(yard.count(source, Items.OAK_LEAVES), 64, "leaves left alone"))
+                .thenSucceed();
+    }
 }

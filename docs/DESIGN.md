@@ -74,16 +74,25 @@ fewer being better.
 | Tier | Rule |
 |---|---|
 | `EXACT` | names this very item, by id or by its full name |
-| `NARROW` | several words or tags that all apply, or a tag of at most 16 items |
-| `BROAD` | one word, or a larger tag |
-| `ALIAS` | one word from the alias table |
+| `MATCHING` | words, tags and aliases |
+| `DUMP` | `#Dump` |
 | `ANYTHING` | `*`, or a sign with only exclusions and no line that isn't understood |
 
 A sign that is no rule by itself, such as a label, is left out when the signs of a chest are put together.
 
-An item takes the best rule on its chest. The count inside a tier means a rule can't lose to one that covers all it
-covers and more. A word that is also an alias counts both ways: items with the word in their name rank as `BROAD`, the
-rest as `ALIAS`. `DestinationRanking` holds the order between signed and unsigned chests.
+An item takes the best rule on its chest. The count is that of the whole rule, less what the sign leaves out. A rule
+that covers a part of what another covers thus always comes before it, unless the other one names the item. A word that
+is also an alias is one rule that matches both. Equal counts are a tie, settled by which chest holds the item and which
+is nearer.
+
+`DestinationRanking` holds the order between signed and unsigned chests. An item is asked for if a chest in reach has an
+`EXACT` or `MATCHING` rule for it, full or not. Dumps come before unsigned chests only for items that aren't asked for;
+for the others they keep their place in the table, just above the catch-all.
+
+`ItemVocabulary` keeps the items of every word and tag as bits, so combining them costs next to nothing, and the
+compiler works out each distinct rule of a sign once. That matters because a modified client can put hundreds of rules
+on a sign in one edit, `*,*,*` or `=a,=a,=a` for instance, and the server thread reads them. Reading an ordinary sign
+for the first time, as after a chunk has loaded, takes about 0.04 ms; `RuleBook` then remembers it by its text.
 
 Aliases can't use aliases, so the table can't loop. Names come from the game's `en_us.json` on both sides, so the
 preview on a client in another language agrees with the server.

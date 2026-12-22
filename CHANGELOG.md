@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.1+26.4 - 2026-12-21
+
+- New: `#Dump` on a sign makes a chest the place for everything no other sign asks for, ahead of chests without a sign.
+  When it is full, items go where they went before. The sign helper knows it too.
+- Changed: of two rules that both fit an item, the one that matches fewer items now always wins, whether it is a word, a
+  tag or a group. `Tulip` used to lose to `#small_flowers`. Exact names still come first. Existing signs may trade
+  places where a group or large tag was narrower than a word.
+- Fixed: editing a sign with very long lines, which takes a modified client, could cost the server about 90 ms. It now
+  takes less than 1 ms. Lines over 384 characters, which only commands can write, are not read as rules.
+- The README describes the remaining peculiarities under "How it behaves".
+
 ## 0.1.0+26.4 - 2026-12-21
 
 First version, for Minecraft 26.4 with Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4.

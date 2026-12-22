@@ -1,8 +1,9 @@
 package com.thenathe.tally.rules;
 
 /**
- * How closely a rule describes an item. A better tier always wins; inside a tier the rule that matches fewer items
- * wins, so a rule can never lose to one that covers everything it covers and more.
+ * How closely a rule describes an item. Naming the item itself comes first; after that the rule that matches fewer
+ * items wins, whether it is made of words, tags or a group. A rule can therefore never lose to one that covers
+ * everything it covers and more.
  *
  * @param breadth how many items the rule matches
  */
@@ -11,12 +12,10 @@ public record Specificity(Tier tier, int breadth) implements Comparable<Specific
     public enum Tier {
         /** The catch-all {@code *}, and signs that only list exclusions. */
         ANYTHING,
-        /** A single word from the alias table, such as {@code food}. */
-        ALIAS,
-        /** A single word of the item's id or name, or a tag with many items. */
-        BROAD,
-        /** Several words or tags that all apply, or a tag with few items. */
-        NARROW,
+        /** The place for what no other rule asks for, {@code #Dump}. */
+        DUMP,
+        /** Words, tags and groups. */
+        MATCHING,
         /** The rule names this very item. */
         EXACT
     }
@@ -28,9 +27,5 @@ public record Specificity(Tier tier, int breadth) implements Comparable<Specific
     public int compareTo(Specificity other) {
         int byTier = tier.compareTo(other.tier);
         return byTier != 0 ? byTier : Integer.compare(other.breadth, breadth);
-    }
-
-    public static Specificity better(Specificity first, Specificity second) {
-        return first.compareTo(second) >= 0 ? first : second;
     }
 }

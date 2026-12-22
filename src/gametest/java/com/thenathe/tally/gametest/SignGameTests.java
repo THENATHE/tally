@@ -98,6 +98,25 @@ public class SignGameTests {
         }
     }
 
+    @GameTest(environment = "tally:dump_sign")
+    public void aDumpSignIsExplainedAndColored(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        BlockPos chest = yard.chest(5, 0, 5);
+        SignBlockEntity sign = yard.sign(chest);
+        ServerPlayer player = TestPlayers.join(helper, "Dumper", Vec3.atBottomCenterOf(yard.at(5, 0, 8)));
+        try {
+            edit(sign, player, SignTextSlot.FRONT, "#Dump", "Sand", "", "");
+            helper.assertValueEqual(TestPlayers.overlayLines(player).getLast(),
+                    "Golems sort here: Sand, Red Sand, Soul Sand +1 more, and everything no other sign asks for", "action bar");
+            edit(sign, player, SignTextSlot.FRONT, "#Dump", "", "", "");
+            helper.assertValueEqual(TestPlayers.overlayLines(player), List.of("Golems sort here: everything no other sign asks for"), "action bar");
+            assertColor(helper, sentColor(yard, sign, 0), TallyConfig.color(TallyConfig.get().workingColor), "colour of the dump line");
+            helper.succeed();
+        } finally {
+            TestPlayers.leave(player);
+        }
+    }
+
     @GameTest(environment = "tally:sign_label_beside")
     public void aLabelBesideARuleSignIsLeftOut(GameTestHelper helper) {
         Yard yard = Yard.open(helper);
