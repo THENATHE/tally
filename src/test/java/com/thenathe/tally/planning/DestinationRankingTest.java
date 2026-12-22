@@ -42,32 +42,23 @@ class DestinationRankingTest {
     }
 
     @Test
-    void whatNoSignAsksForGoesToTheDumpFirst() {
-        assertEquals(List.of("near dump", "far dump", "unsigned with item", "catch-all", "empty"), order(
+    void theDumpComesAfterAChestThatHasTheItemEvenIfNoSignAsksForIt() {
+        assertEquals(List.of("unsigned with item", "dump with item", "near dump", "far dump", "catch-all", "empty"), order(
                 unsigned("empty", false, true, 64, 1),
                 signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
-                unsigned("unsigned with item", true, false, 64, 1),
-                signed("far dump", Tier.DUMP, 1500, false, 64, 900),
-                signed("near dump", Tier.DUMP, 1500, false, 64, 400),
+                signed("far dump", Tier.DUMP, 1500, false, 64, 400),
+                signed("near dump", Tier.DUMP, 1500, false, 64, 100),
+                signed("dump with item", Tier.DUMP, 1500, true, 64, 900),
+                unsigned("unsigned with item", true, false, 64, 2000),
                 signed("planks", null, 0, false, 64, 1)));
     }
 
     @Test
-    void aFullDumpChangesNothing() {
-        assertEquals(List.of("unsigned with item", "catch-all", "empty"), order(
+    void aFullDumpPassesItemsOn() {
+        assertEquals(List.of("catch-all", "empty"), order(
                 unsigned("empty", false, true, 64, 1),
                 signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
-                unsigned("unsigned with item", true, false, 64, 1),
                 signed("dump", Tier.DUMP, 1500, true, 0, 1)));
-    }
-
-    @Test
-    void whatASignAsksForFindsItsUsualChestsBeforeTheDump() {
-        assertEquals(List.of("unsigned with item", "dump", "catch-all"), order(
-                signed("dump", Tier.DUMP, 1500, true, 64, 1),
-                signed("catch-all", Tier.ANYTHING, 1500, true, 64, 1),
-                unsigned("unsigned with item", true, false, 64, 1),
-                signed("full", Tier.MATCHING, 30, true, 0, 1)));
     }
 
     @Test

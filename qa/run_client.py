@@ -8,10 +8,11 @@ and the QA driver (src/clientqa), plus Tally's jar with --with-tally. With --van
 with no loader and no mods, which joins the server and stays until qa/runs/<label>/stop appears; display.txt there
 names the display for pictures and for x11_input.py.
 
-The client keeps to the shared low-power lane (client_slot.sh --light): a 2 GB heap, render distance 4, the
-lowest simulation distance and an 854x480 window. It starts its own Xvfb on a free display (:120 and up) with an
-environment that has no Wayland variables, X11 forced for SDL and GLFW, and a private empty XDG_RUNTIME_DIR, so
-no window can open on the desktop session. The first check after launch reads /proc/<pid>/environ to confirm it.
+Linux only; needs Xvfb, and Java 25 from JAVA_HOME or the PATH.
+
+The client is kept light: a 2 GB heap, render distance 4, the lowest simulation distance and an 854x480
+window. It starts its own Xvfb on a free display (:120 and up) with an environment that has no Wayland variables, X11
+forced for SDL and GLFW, and a private empty XDG_RUNTIME_DIR, so no window can open on the desktop session. The first check after launch reads /proc/<pid>/environ to confirm it.
 Results go to qa/runs/<label>: console.log, qa-result.json, run-summary.json and screenshots/.
 """
 import argparse
@@ -25,7 +26,7 @@ from pathlib import Path
 
 QA = Path(__file__).resolve().parent
 PROJECT = QA.parent
-JAVA = Path.home() / ".gradle/jdks/microsoft-25-amd64-linux.2/bin/java"
+JAVA = Path(os.environ["JAVA_HOME"]) / "bin/java" if "JAVA_HOME" in os.environ else Path(shutil.which("java") or "java")
 LOOM_LAUNCH = PROJECT / ".gradle/loom-cache/launch.cfg"
 FORBIDDEN = ("WAYLAND_DISPLAY", "WAYLAND_SOCKET", "EGL_PLATFORM")
 WINDOW = "854x480"

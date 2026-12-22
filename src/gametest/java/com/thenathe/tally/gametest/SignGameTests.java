@@ -80,10 +80,10 @@ public class SignGameTests {
             sign.setWaxed(false);
 
             edit(sign, player, SignTextSlot.BACK, "", "", "", "");
-            edit(sign, player, SignTextSlot.FRONT, "Ethan's chest", "", "", "");
+            edit(sign, player, SignTextSlot.FRONT, "Alex's chest", "", "", "");
             helper.assertTrue(yard.index().at(chest).rule() == null, "a plain label is a rule");
             helper.assertValueEqual(TestPlayers.overlayLines(player).getLast(),
-                    "No sorting rule: golems don't know \"Ethan's chest\"", "action bar");
+                    "No sorting rule: golems don't know \"Alex's chest\"", "action bar");
 
             edit(copperSign, player, SignTextSlot.FRONT, "Spruce", "", "", "");
             helper.assertValueEqual(TestPlayers.overlayLines(player), List.of(), "action bar for a sign on a copper chest");
@@ -107,9 +107,9 @@ public class SignGameTests {
         try {
             edit(sign, player, SignTextSlot.FRONT, "#Dump", "Sand", "", "");
             helper.assertValueEqual(TestPlayers.overlayLines(player).getLast(),
-                    "Golems sort here: Sand, Red Sand, Soul Sand +1 more, and everything no other sign asks for", "action bar");
+                    "Golems sort here: Sand, Red Sand, Soul Sand +1 more, and whatever no other chest has or asks for", "action bar");
             edit(sign, player, SignTextSlot.FRONT, "#Dump", "", "", "");
-            helper.assertValueEqual(TestPlayers.overlayLines(player), List.of("Golems sort here: everything no other sign asks for"), "action bar");
+            helper.assertValueEqual(TestPlayers.overlayLines(player), List.of("Golems sort here: whatever no other chest has or asks for"), "action bar");
             assertColor(helper, sentColor(yard, sign, 0), TallyConfig.color(TallyConfig.get().workingColor), "colour of the dump line");
             helper.succeed();
         } finally {
@@ -121,7 +121,7 @@ public class SignGameTests {
     public void aLabelBesideARuleSignIsLeftOut(GameTestHelper helper) {
         Yard yard = Yard.open(helper);
         BlockPos chest = yard.chest(5, 0, 5);
-        yard.sign(chest, Direction.EAST, "Ethan's chest");
+        yard.sign(chest, Direction.EAST, "Alex's chest");
         yard.sign(chest, Direction.SOUTH, "-dirt");
         helper.assertTrue(accepts(yard, chest, Items.STONE), "the label turned the exclusion into nothing");
         helper.assertFalse(accepts(yard, chest, Items.DIRT), "dirt is accepted");
@@ -188,7 +188,7 @@ public class SignGameTests {
         Yard.write(darkSign, SignTextSlot.FRONT, "Dirt");
         assertColor(helper, sentColor(yard, darkSign, 0), TallyConfig.color(TallyConfig.get().workingColorOnDarkWood), "colour on dark wood");
 
-        SignBlockEntity label = yard.sign(yard.chest(8, 0, 5), "Ethan's chest");
+        SignBlockEntity label = yard.sign(yard.chest(8, 0, 5), "Alex's chest");
         helper.assertTrue(sentColor(yard, label, 0) == null, "a plain label is coloured");
         SignBlockEntity onCopper = yard.sign(yard.copperChest(10, 0, 5), "Spruce");
         helper.assertTrue(sentColor(yard, onCopper, 0) == null, "a sign on a copper chest is coloured");

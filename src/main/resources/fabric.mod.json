@@ -5,7 +5,13 @@
     "name": "Tally",
     "description": "Copper golems that know what is in every chest: whole stacks, sorting rules on signs, higher reach and no opening chests just to look. Works on the server alone with vanilla clients; on the client it adds an optional sign helper.",
     "authors": ["THENATHE"],
+    "contact": {
+        "homepage": "https://github.com/THENATHE/tally",
+        "sources": "https://github.com/THENATHE/tally",
+        "issues": "https://github.com/THENATHE/tally/issues"
+    },
     "license": "MIT",
+    "icon": "assets/tally/icon.png",
     "environment": "*",
     "entrypoints": {
         "main": ["com.thenathe.tally.Tally"],

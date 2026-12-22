@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2+26.4 - 2026-12-21
+
+- Changed: `#Dump` no longer goes ahead of a chest without a sign that already holds the item. The order is now: signs
+  that name the item, chests that already hold it, signs that fit it by words, tags or groups, `#Dump`, `*`, and empty
+  chests without a sign.
+- The sign helper, the line above the hotbar and `/tally info` describe `#Dump` accordingly.
+- New: an icon for mod lists.
+
 ## 0.1.1+26.4 - 2026-12-21
 
 - New: `#Dump` on a sign makes a chest the place for everything no other sign asks for, ahead of chests without a sign.

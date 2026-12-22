@@ -263,13 +263,22 @@ public class SortingGameTests {
         helper.succeedWhen(() -> helper.assertValueEqual(yard.count(chest, Items.COBBLESTONE), 16, "vanilla's sixteen at a time"));
     }
 
-    @GameTest(environment = "tally:dump_unasked", maxTicks = 1500)
-    public void whatNoSignAsksForGoesToTheDump(GameTestHelper helper) {
+    @GameTest(environment = "tally:dump_holder", maxTicks = 1500)
+    public void aChestThatHasTheItemComesBeforeTheDump(GameTestHelper helper) {
         Yard yard = Yard.open(helper);
         yard.copperChest(3, 0, 3, stack(Items.DIRT, 64));
-        yard.chest(5, 0, 3, stack(Items.DIRT, 1));
-        yard.chest(7, 0, 3);
-        yard.sign(yard.chest(9, 0, 3), "*");
+        yard.sign(yard.chest(5, 0, 3, stack(Items.DIRT, 1)), "#Dump");
+        BlockPos holder = yard.chest(9, 0, 9, stack(Items.DIRT, 1));
+        yard.golem(5, 6);
+        helper.succeedWhen(() -> helper.assertValueEqual(yard.count(holder, Items.DIRT), 65, "dirt in the chest that had some"));
+    }
+
+    @GameTest(environment = "tally:dump_unasked", maxTicks = 1500)
+    public void whatNoChestHasOrAsksForGoesToTheDump(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        yard.copperChest(3, 0, 3, stack(Items.DIRT, 64));
+        yard.chest(5, 0, 3);
+        yard.sign(yard.chest(7, 0, 3), "*");
         yard.sign(yard.chest(11, 0, 3), "Spruce");
         BlockPos dump = yard.container(Blocks.BARREL, 9, 0, 9);
         yard.sign(dump, "#Dump");
@@ -289,7 +298,7 @@ public class SortingGameTests {
     }
 
     @GameTest(environment = "tally:dump_full", maxTicks = 1500)
-    public void aFullDumpOverflowsAsIfItWereNotThere(GameTestHelper helper) {
+    public void aFullDumpPassesItemsOn(GameTestHelper helper) {
         Yard yard = Yard.open(helper);
         yard.copperChest(3, 0, 3, stack(Items.DIRT, 64));
         BlockPos dump = yard.chest(5, 0, 3);
@@ -297,12 +306,13 @@ public class SortingGameTests {
             yard.open(dump).setItem(slot, stack(Items.DIRT, slot == 0 ? 44 : 64));
         }
         yard.sign(dump, "#Dump");
-        yard.sign(yard.chest(7, 0, 3), "*");
-        BlockPos usual = yard.chest(9, 0, 9, stack(Items.DIRT, 1));
+        yard.chest(7, 0, 3);
+        BlockPos catchAll = yard.chest(9, 0, 9);
+        yard.sign(catchAll, "*");
         yard.golem(5, 6);
         helper.succeedWhen(() -> {
             helper.assertValueEqual(yard.count(dump, Items.DIRT), 27 * 64, "dirt in the dump");
-            helper.assertValueEqual(yard.count(usual, Items.DIRT), 45, "dirt in the chest that had some");
+            helper.assertValueEqual(yard.count(catchAll, Items.DIRT), 44, "dirt in the catch-all chest");
         });
     }
 

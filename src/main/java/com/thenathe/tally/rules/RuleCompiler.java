@@ -21,7 +21,7 @@ import java.util.Set;
  *   spruce -leaves  a term left out of this line
  *   -leaves         a line left out of the whole chest
  *   *               everything
- *   #dump           everything no other chest's rule asks for
+ *   #dump           everything, ranked just ahead of *
  * </pre>
  */
 public final class RuleCompiler<T> {

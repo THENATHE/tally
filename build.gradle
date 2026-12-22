@@ -51,6 +51,10 @@ jar {
     from('LICENSE')
 }
 
+sourcesJar {
+    from('LICENSE')
+}
+
 test {
     useJUnitPlatform()
     maxHeapSize = '1G'
@@ -109,7 +113,7 @@ tasks.register('clientqaJar', Jar) {
 }
 
 // What qa/run_client.py launches: Minecraft, its libraries and Fabric API from this build's caches, the QA driver
-// and the built Tally jar. qa/run_vanilla_client.py takes only the plain Minecraft libraries from the same file.
+// and the built Tally jar. With --vanilla it takes only the plain Minecraft libraries from the same file.
 tasks.register('qaClientLaunch') {
     dependsOn tasks.named('clientqaJar'), tasks.named('jar'), tasks.named('downloadAssets')
     def launchFile = layout.buildDirectory.file('qa/client-launch.json')

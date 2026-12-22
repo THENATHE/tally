@@ -85,9 +85,8 @@ that covers a part of what another covers thus always comes before it, unless th
 is also an alias is one rule that matches both. Equal counts are a tie, settled by which chest holds the item and which
 is nearer.
 
-`DestinationRanking` holds the order between signed and unsigned chests. An item is asked for if a chest in reach has an
-`EXACT` or `MATCHING` rule for it, full or not. Dumps come before unsigned chests only for items that aren't asked for;
-for the others they keep their place in the table, just above the catch-all.
+`DestinationRanking` holds the order between signed and unsigned chests: `EXACT` signs, unsigned chests that hold the
+item, all other signs in the order of the table, empty unsigned chests.
 
 `ItemVocabulary` keeps the items of every word and tag as bits, so combining them costs next to nothing, and the
 compiler works out each distinct rule of a sign once. That matters because a modified client can put hundreds of rules

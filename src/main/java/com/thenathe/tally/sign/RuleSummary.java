@@ -35,7 +35,7 @@ public final class RuleSummary {
             text.append(" +" + (named.size() - namesShown) + " more");
         }
         if (rule.isDump()) {
-            text.append(named.isEmpty() ? "everything no other sign asks for" : ", and everything no other sign asks for");
+            text.append(named.isEmpty() ? "whatever no other chest has or asks for" : ", and whatever no other chest has or asks for");
         } else if (rule.hasCatchAll()) {
             text.append(named.isEmpty() ? "whatever has no better chest" : ", and whatever has no better chest");
         } else if (named.isEmpty()) {

@@ -15,7 +15,7 @@
     "tally.helper.better_nearby": "%s of them go to a more exact chest nearby first: %s",
     "tally.helper.suggestions": "Suggestions",
     "tally.helper.suggestions_tab": "Suggestions (Tab)",
-    "tally.helper.start": "Type an item, a word like spruce, a #tag, a group like food, * for everything else, or #Dump for what no other sign asks for.",
+    "tally.helper.start": "Type an item, a word like spruce, a #tag, a group like food, #Dump for what no other chest has or asks for, or * for the rest.",
     "tally.helper.no_suggestions": "Nothing more to suggest.",
     "tally.helper.too_long": "too long",
     "tally.helper.line_room": "Room on this line",
@@ -27,7 +27,7 @@
     "tally.cheat_sheet.5": "§efood§r  a group: tools, ores, dyes...",
     "tally.cheat_sheet.6": "§e-leaves§r  never leaves",
     "tally.cheat_sheet.7": "§e*§r  whatever is left over",
-    "tally.cheat_sheet.8": "§e#Dump§r  what no other sign asks for",
+    "tally.cheat_sheet.8": "§e#Dump§r  what no other chest has or asks for",
     "tally.cheat_sheet.9": "§esand, gravel§r  two rules on a line",
     "tally.cheat_sheet.10": "Every line adds to the chest. The most exact chest wins, and a full one passes items on."
 }

@@ -12,7 +12,7 @@ public record Specificity(Tier tier, int breadth) implements Comparable<Specific
     public enum Tier {
         /** The catch-all {@code *}, and signs that only list exclusions. */
         ANYTHING,
-        /** The place for what no other rule asks for, {@code #Dump}. */
+        /** The place for what no other chest has or asks for, {@code #Dump}. */
         DUMP,
         /** Words, tags and groups. */
         MATCHING,

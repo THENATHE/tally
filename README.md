@@ -1,9 +1,20 @@
+<img src="src/main/resources/assets/tally/icon.png" alt="A copper golem bringing a block to a chest with a sign" width="128">
+
 # Tally
 
-Copper golems that know what is in every chest around them.
+Copper golems that know what is in every chest around them, for Minecraft 26.4 (Fabric). They share one memory of the
+chests in their area, walk straight to the right one with a whole stack, and follow rules you write on signs.
 
-In the unmodded game a copper golem tries one chest after another, opening each to look inside, and moves 16 items at
-a time. With Tally all golems share one memory of the chests in their area, so they walk straight to the right one.
+Only the server needs Tally. Players join with an unmodded game and see all of it, and it works the same in single
+player. Installed on a client too, it adds a helper for writing the signs.
+
+**This is a test build.** What has been tested and what hasn't is listed [below](#testing). Please report problems under
+[Issues](https://github.com/THENATHE/tally/issues).
+
+## What it does
+
+In the unmodded game a copper golem tries one chest after another, opens each to look inside, and moves 16 items at a
+time. With Tally:
 
 - **They know where things go.** A golem picks something up only if a chest in its area has room for it.
 - **Whole stacks.** One trip moves a full stack, gathered from several slots if need be.
@@ -14,26 +25,29 @@ a time. With Tally all golems share one memory of the chests in their area, so t
 - **Signs decide.** Write `Spruce Logs` on a sign on a chest and that is what it gets, even while it is empty.
 - **Signs answer.** Lines the golems act on turn green, lines they don't understand turn red.
 
-**Only the server needs Tally.** Players join with an unmodded game and see all of the above, and it works the same in
-single player. It adds no blocks, items or resource pack, and a world stays loadable when the mod is taken out.
+It adds no blocks, items or resource pack.
+
+## Requirements
+
+- Minecraft 26.4
+- Fabric Loader 0.20.1 or newer
+- Fabric API 0.169.2+26.4 or newer
+- Java 25 or newer
 
 ## Installing
 
-Needs Minecraft 26.4, Fabric Loader 0.20.1 or newer, Fabric API 0.169.2+26.4 or newer and Java 25. Put the jar in the
-`mods` folder of the server, or of your own game for single player.
+Put the jar and Fabric API in the `mods` folder of the server, or of your own game for single player. Players don't need
+anything. Whoever wants the [sign helper](#the-sign-helper-optional) puts the same jar in their own `mods` folder.
 
-### What installing it on a client adds
+## Getting started
 
-Only the **sign helper**, on the sign edit screen of a sign on a chest golems sort into:
+1. Place a copper chest. This is where you drop things to be sorted.
+2. Place some chests within 32 blocks of it.
+3. Put a sign on one of them and write what belongs there, such as `Spruce`. The line turns green.
+4. Bring a copper golem and fill the copper chest.
 
-- suggestions for the line you are typing (Tab or click takes one), with how many items each would match;
-- what golems make of each line, with item icons, and what the whole chest would accept, other signs included;
-- which of those items would go to a more exact chest nearby first;
-- how much room is left on the line, since the game ignores typing past the edge without saying so;
-- a short list of the rules, and a button that turns the helper off (kept in `config/tally-client.json`).
-
-It uses the server's aliases and settings. On a server without Tally the helper stays away and signs are edited as
-usual.
+Chests without a sign work too: they get more of what they already hold, and an empty one takes whatever has no better
+place.
 
 ## How sorting works
 
@@ -41,9 +55,9 @@ Golems take from copper chests, as in the unmodded game, and put into chests, tr
 Each item goes to the first of these with room:
 
 1. a chest whose sign names exactly that item;
-2. a `#Dump` chest, if no sign in the area asks for the item;
-3. a chest without a rule that already holds the item;
-4. the other signed chests, the most specific sign first, then `#Dump` chests, then `*` chests;
+2. a chest without a rule that already holds the item;
+3. a chest whose sign fits the item by words, a tag or a group, the most specific sign first;
+4. a `#Dump` chest, then a `*` chest;
 5. an empty chest without a rule.
 
 A signed chest never gets anything its sign doesn't ask for. When a chest is full, items go to the next in line.
@@ -67,8 +81,8 @@ matter, and waxed signs work.
 | `Spruce -leaves` | spruce, but no leaves from this line |
 | `-leaves` or `!leaves` | on its own line: no leaves in this chest, whatever the other lines say |
 | `Sand, Gravel` | two rules on one line |
-| `#Dump` | whatever no other sign asks for, see below |
-| `*` | whatever is left over, after every other sign and the chests that already hold it |
+| `#Dump` | whatever no other chest has or asks for, see below |
+| `*` | the same, but after any `#Dump` chest |
 
 A sign with only exclusions takes everything else, unless one of its other lines isn't understood: a misspelt word
 next to `-leaves` doesn't turn the chest into a catch-all. Words such as "all" and "other" may be added and mean
@@ -98,25 +112,41 @@ Between rules that match equally many, the chest that already has the item wins,
 
 ### `#Dump` and `*`
 
-`#Dump` makes a chest the place for everything you have no sign for. Such items go there first, before any chest without
-a sign, even one that already holds the item. `*` is a last resort: chests that already hold the item come before it.
+Both take what no other sign asks for and no chest without a sign already holds, and both come before an empty chest
+without a sign. The only difference is their order: `#Dump` chests are filled first, and `*` chests get what no longer
+fits. With just one such chest it doesn't matter which of the two you write.
 
-- Items another sign asks for go to that sign's chest. Only when all those chests are full does the usual order go on:
-  chests without a rule that hold the item, then the dump, then `*`. `*` and signs with only exclusions don't count as
-  asking for an item.
-- When every dump is full, items go where they would have gone without one.
-- With several dumps, one that already has the item comes first, then the nearest.
+- When every dump is full, items go on to `*`, then to an empty chest without a sign.
+- With several dumps, one that already has the item comes first, then the nearest. A dump with exclusions comes before
+  one without.
 - Other lines on the sign work as usual: `#Dump` with `Sand` is a sand chest and a dump, and `-leaves` keeps leaves out.
 - `#Dump` stands on its own: `#Dump spruce` isn't understood. Capitals don't matter. An item tag that is called "dump"
   needs its namespace, as in `#minecraft:dump`.
 
 ### Colours and messages
 
+![A sign with three green lines and a red one](docs/images/sign-colours.png)
+
 A line is coloured only while the sign is a working rule on a chest golems put things into. A plain label such as
 `Welcome home`, where no line means anything, is left alone and the chest works as if it had no sign. Beside a sign
 with rules it adds nothing to them. Colours are only shown, never stored: the sign keeps its own text, dye and glow,
 and looks as written again once it is no rule. While a line is coloured its dye doesn't show. Whoever edits the sign
 also gets one line above the hotbar saying what golems will put there.
+
+## The sign helper (optional)
+
+![The sign edit screen with the helper's preview and suggestions](docs/images/sign-helper.png)
+
+With Tally on the client as well, the edit screen of a sign on a chest golems sort into also shows:
+
+- suggestions for the line you are typing (Tab or click takes one), with how many items each would match;
+- what golems make of each line, with item icons, and what the whole chest would accept, other signs included;
+- which of those items would go to a more exact chest nearby first;
+- how much room is left on the line, since the game ignores typing past the edge without saying so;
+- a short list of the rules, and a button that turns the helper off (kept in `config/tally-client.json`).
+
+It uses the server's aliases and settings. On a server without Tally the helper stays away and signs are edited as
+usual.
 
 ## Commands
 
@@ -168,8 +198,8 @@ An alias is a list of rules, written as on a sign, but it can't use other aliase
 
 ## How it behaves (not an issue)
 
-- A chest without a sign that already holds an item comes before any sign that doesn't name exactly that item. Only a
-  `#Dump` goes ahead of it, and only for items no sign asks for.
+- A chest without a sign that already holds an item comes before any sign that doesn't name exactly that item, `#Dump`
+  and `*` included.
 - A sign on which no word is known, misspelt ones included, counts as no sign.
 - While a hopper keeps feeding a copper chest, golems take partial stacks after five times `settleTicks`.
 - A chest whose lid was blocked is noticed up to 10 seconds after it is free again.
@@ -178,8 +208,30 @@ An alias is a list of rules, written as on a sign, but it can't use other aliase
   the unmodded game.
 - A golem in a boat or minecart sorts only between chests right beside it and carries nothing to another stop.
 
-How it works inside is in [docs/DESIGN.md](docs/DESIGN.md).
+## Testing
+
+Version 0.1.2+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
+
+- 47 unit tests of the rule language, the order of chests, settings and sign colours;
+- 45 game tests with real golems, chests and signs on a test server;
+- a scripted client with Tally on a dedicated server with Tally: 16 checks of the sign helper and the sign colours.
+
+An unmodded client, single player, a client with Tally on a server without it, and Lithium beside Tally were tried with
+0.1.0 and not again since.
+
+Not tested: sounds, server load with many golems, long play, taking the mod out of a world, other mods beside it apart
+from Lithium, and proxy servers.
+
+## Building from source
+
+`./gradlew build` with Java 25 puts the jar and a sources jar in `build/libs`. The unit tests run with it.
+
+- `./gradlew runGameTest` runs the game tests on a server of their own.
+- `qa/` has the scripts for a test server and a client on a virtual display (Linux, see the top of each script).
+- `python3 art/draw_icon.py` draws the icon again.
+
+How Tally works inside is in [docs/DESIGN.md](docs/DESIGN.md), what changed in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, code and art alike, see [LICENSE](LICENSE).

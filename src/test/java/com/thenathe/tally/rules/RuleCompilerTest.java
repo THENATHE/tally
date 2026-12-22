@@ -63,7 +63,7 @@ class RuleCompilerTest {
     }
 
     @Test
-    void theOwnersSpruceExample() {
+    void theThreeSpruceChests() {
         for (String item : accepted("Spruce")) {
             Specificity logs = rule("Spruce Logs").specificityOf(item);
             Specificity planks = rule("Spruce Planks").specificityOf(item);
@@ -336,7 +336,7 @@ class RuleCompilerTest {
 
     @Test
     void plainLabelsAreNoRule() {
-        for (String label : List.of("", "   ", "Ethan's chest", "Main hall", "KEEP OUT", "<3", "---", "!!!", "-", "#", "=", ",", "\"")) {
+        for (String label : List.of("", "   ", "Alex's chest", "Main hall", "KEEP OUT", "<3", "---", "!!!", "-", "#", "=", ",", "\"")) {
             assertFalse(rule(label).isRule(), label);
             assertTrue(accepted(label).isEmpty(), label);
         }

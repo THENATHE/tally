@@ -198,7 +198,7 @@ public final class TallyQa implements FabricClientGameTest {
         press(InputConstants.KEY_ESCAPE);
         context.waitTicks(15);
         qa.check("the dump line has the working colour", Integer.valueOf(WORKING_COLOR).equals(colorOf(signLines(SIGN).getFirst())), signLines(SIGN));
-        qa.check("the action bar explains the dump", QaMessages.takeOverlay().contains("Golems sort here: everything no other sign asks for"), "");
+        qa.check("the action bar explains the dump", QaMessages.takeOverlay().contains("Golems sort here: whatever no other chest has or asks for"), "");
         qa.screenshot("08-dump-sign");
     }
 

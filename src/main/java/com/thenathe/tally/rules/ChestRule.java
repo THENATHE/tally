@@ -33,7 +33,7 @@ public record ChestRule<T>(Map<T, Specificity> accepted, List<String> lines, Lis
         return hasTier(Specificity.Tier.ANYTHING);
     }
 
-    /** Whether the chest is a place for what no other sign asks for. */
+    /** Whether the chest is a place for what no other chest has or asks for. */
     public boolean isDump() {
         return hasTier(Specificity.Tier.DUMP);
     }

@@ -6,6 +6,7 @@ The server lives in qa/servers/<label> (git-ignored): offline mode on 127.0.0.1,
 operator. --without-tally starts it with Fabric API alone. Console commands: append lines to console-command.txt in that folder;
 "stop" stops the server. Since 26.4 the console refuses commands until start-up has finished, so lines are held
 until "Done (". The JVM runs under choom -n 500 so the kernel picks it first if memory runs out.
+Linux only; needs Java 25 from JAVA_HOME or the PATH, and a build first, which fills the Gradle caches it reads.
 """
 import argparse
 import hashlib
@@ -22,7 +23,7 @@ QA = Path(__file__).resolve().parent
 PROJECT = QA.parent
 CACHE = Path.home() / ".gradle/caches"
 MODULES = CACHE / "modules-2/files-2.1"
-JAVA = Path.home() / ".gradle/jdks/microsoft-25-amd64-linux.2/bin/java"
+JAVA = Path(os.environ["JAVA_HOME"]) / "bin/java" if "JAVA_HOME" in os.environ else Path(shutil.which("java") or "java")
 VERSION = (PROJECT / "gradle.properties").read_text().split("mod_version=")[1].split()[0]
 OPERATOR = "TlOwner"
 
