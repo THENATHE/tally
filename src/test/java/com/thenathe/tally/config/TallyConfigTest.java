@@ -3,10 +3,13 @@ package com.thenathe.tally.config;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.google.gson.JsonParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 class TallyConfigTest {
@@ -54,6 +57,40 @@ class TallyConfigTest {
         assertEquals(new TallyConfig().workingColor, read.workingColor);
         assertTrue(read.ignoredWords.isEmpty());
         assertTrue(read.aliases.isEmpty());
+    }
+
+    @Test
+    void oneBadSettingDoesNotCostTheOthers() {
+        TallyConfig read = TallyConfig.fromJson("""
+                {"searchRadius": 20, "verticalSearchRadius": "high", "carryAmount": 1.5, "reachHeight": [3], "settleTicks": 99999999999,
+                 "speedMultiplier": NaN, "signColors": "nope", "signFeedback": "false", "signRules": 1, "ignoredWords": "all", "searchRadios": 3,
+                 "barrels": "all", "aliases": {"snacks": ["cookie"], "sweets": "sugar", "odd": {"a": 1}, "nested": [["bread"]]}}""");
+        TallyConfig defaults = new TallyConfig();
+
+        assertEquals(20, read.searchRadius);
+        assertEquals(defaults.verticalSearchRadius, read.verticalSearchRadius);
+        assertEquals(defaults.carryAmount, read.carryAmount);
+        assertEquals(defaults.reachHeight, read.reachHeight);
+        assertEquals(defaults.settleTicks, read.settleTicks);
+        assertEquals(defaults.speedMultiplier, read.speedMultiplier);
+        assertTrue(read.signColors);
+        assertFalse(read.signFeedback);
+        assertTrue(read.signRules);
+        assertEquals(defaults.ignoredWords, read.ignoredWords);
+        assertEquals(TallyConfig.Barrels.ALL, read.barrels);
+        assertEquals(Map.of("snacks", List.of("cookie"), "sweets", List.of("sugar")), read.aliases);
+    }
+
+    @Test
+    void ignoredWordsWorkInAnyCase() {
+        assertEquals(List.of("everything", "else"), TallyConfig.fromJson("{\"ignoredWords\": [\"Everything\", \" ELSE \"]}").ignoredWords);
+    }
+
+    @Test
+    void whatIsNotAnObjectIsRefused() {
+        for (String json : List.of("[]", "20", "{\"searchRadius\": 20", "{\"searchRadius\" 20}")) {
+            assertThrows(JsonParseException.class, () -> TallyConfig.fromJson(json), json);
+        }
     }
 
     @Test
