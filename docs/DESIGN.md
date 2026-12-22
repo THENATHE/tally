@@ -115,8 +115,41 @@ on a sign in one edit, `*,*,*` or `=a,=a,=a` for instance, and the server thread
 for the first time, as after a chunk has loaded, takes about 0.04 ms; `RuleBook` then remembers it by its text, so signs
 that say the same share one rule.
 
-Aliases can't use aliases, so the table can't loop. Names come from the game's `en_us.json` on both sides, so the
-preview on a client in another language agrees with the server.
+Aliases can't use aliases, and a group that comes across itself sees itself as empty, so neither can loop. Names come
+from the game's `en_us.json` on both sides, so the preview on a client in another language agrees with the server.
+
+### Groups
+
+`#name` is looked up in one place, `RuleCompiler.named`. On a sign it is the first of these that has items, a name
+written exactly going before one that only fits as a plural:
+
+1. an alias the owner added or changed;
+2. a built-in group;
+3. an item tag;
+4. an alias that came with Tally.
+
+The groups are in `tally/groups.json` in the jar, in the language of the aliases with two additions: `brick_*` is an id
+with anything in place of the star, and the tags `#tally:is/block` and `#tally:is/edible` say what no tag does. They are
+made of words, tags and exceptions rather than lists of items, so new items of the game and of mods fall into them.
+Rules that match nothing are named in the log. `GroupsTest` compares every wood, colour and stone with patterns over the
+game's real ids, which is where "dark oak" in `#oak` or a jungle pyramid map in `#jungle` would show.
+
+Groups aren't written into the settings file, because every file already holds a copy of the alias table and would
+never see a new one. For the same reason being in the file doesn't make an alias the owner's: `TallyConfig.ownAliases`
+compares it with the table that came with Tally. That table hasn't changed since 0.1.0; if it ever does, the older one
+has to be compared as well.
+
+- Inside an alias a tag comes before a group, so aliases from before 0.1.4 keep their meaning. An alias can therefore
+  extend the group it replaces: `"spruce": ["#spruce", "spruce leaves"]`.
+- Words without a `#` never reach a group. A chest labelled `Valuables` or `Building` had no rule before, and would
+  have got one with the update.
+- A group that shares its name with a tag holds all of the tag, so signs that name it lose nothing. `#tools`, `#rails`
+  and `#seeds` stay tags because the alias of that name means something else.
+- `#junk` has no group: the alias `Junk` is a catch-all, and `#junk` is the same.
+
+What a group holds is worked out once, when the rules are built; all of them together take about 1 ms. A sign with a
+group is read as quickly as one with words. The server sends the groups to the helper with its aliases, about 20 KB once
+per player with Tally, so both agree even if their versions differ.
 
 ## Sign colours
 
@@ -136,10 +169,10 @@ Whether a golem is in range is not shown on the sign: golems wander, and the col
 
 ## The helper
 
-The server sends its aliases and ignored words to clients that say they understand the payload, and the client runs the
-same `RuleBook` on them. When the screen opens the client asks for the signs of nearby chests; the server answers only
-for a sign within reach and at most twice a second. A vanilla client is never sent any of it, and without the server's
-settings the helper never appears.
+The server sends its aliases, groups and ignored words to clients that say they understand the payload, and the client
+runs the same `RuleBook` on them. When the screen opens the client asks for the signs of nearby chests; the server
+answers only for a sign within reach and at most twice a second. A vanilla client is never sent any of it, and without
+the server's settings the helper never appears.
 
 ## Two decisions kept in one place
 
@@ -151,7 +184,7 @@ settings the helper never appears.
 
 ## Tests
 
-- `./gradlew test`: the rule language, completions, destination order, settings and sign colours.
+- `./gradlew test`: the rule language, groups, completions, destination order, settings and sign colours.
 - `./gradlew runGameTest`: real golems and signs on a test server. `MishapGameTests` holds what goes wrong midway,
   `PaceGameTests` speed and the length of visits, `RobustnessGameTests` failing chests, budgets and a crowded hall.
 - `qa/`: `run_server.py` and `run_client.py` run a server and either an unmodded client (`--vanilla`) or one with the

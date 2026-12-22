@@ -76,8 +76,10 @@ matter, and waxed signs work.
 | `Stone` | stone first of all, and everything else with "stone" in its name |
 | `=Stone` or `"Stone"` | only stone |
 | `minecraft:stone` | only the item with that id |
+| `#spruce`, `#red`, `#lights` | a group: everything made of spruce, dyed red, or giving light. [All groups](#groups) |
 | `#logs`, `#c:ingots` | an item tag |
-| `Food` | a group from the alias table |
+| `#spruce stairs` | what is in the group and fits the word: only spruce stairs |
+| `Food` | a word from the alias table in the settings |
 | `Spruce -leaves` | spruce, but no leaves from this line |
 | `-leaves` or `!leaves` | on its own line: no leaves in this chest, whatever the other lines say |
 | `Sand, Gravel` | two rules on one line |
@@ -88,6 +90,147 @@ A sign with only exclusions takes everything else, unless one of its other lines
 next to `-leaves` doesn't turn the chest into a catch-all. Words such as "all" and "other" may be added and mean
 nothing (`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -` and arrows like `-> Logs` are ignored.
 
+### Groups
+
+A `#` in front of a name means a group: `#spruce` is everything made of spruce, `#red` everything dyed red, `#lights`
+everything that gives light. Tally brings the groups below, and every item tag of the game, of a data pack or of a mod
+works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`, `#doors`, `#signs`, `#wool`, `#beds`,
+`#banners`, `#candles`, `#rails`, `#leaves`, `#saplings`, `#flowers`, `#crops`, `#seeds`, `#dyes`, `#ingots`, `#gems`,
+`#potions`, `#buckets`, `#arrows`, `#tools` and many more.
+
+- Names of several words can be written with spaces or underscores: `#dark oak`, `#dark_oak`. Singular and plural both
+  work, except that `#stone` is what is made of stone and `#stones` is every kind of stone.
+- On one line, everything has to fit: `#spruce stairs` or `#spruce #stairs` is only spruce stairs, `#red wool` only red
+  wool.
+- `-#planks` leaves a group out, like any other rule.
+- Leaves and saplings are the tree, not made of its wood, so `#spruce` leaves them out while the word `Spruce` has them.
+  They have tags of their own, and `#tree parts` has both.
+- Items of mods are found by their names and tags: a "Spruce Table" is in `#spruce`.
+- `/tally groups` lists all groups, `/tally groups dark oak` shows what is in one.
+
+**Wood**
+
+| Group | Items | What is in it |
+|---|---|---|
+| `#oak`, `#spruce`, `#birch`, `#jungle`, `#acacia`, `#dark oak`, `#pale oak`, `#mangrove`, `#cherry`, `#poplar`, `#bamboo`, `#crimson`, `#warped` | 16 to 20 each | everything made of that wood: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, buttons, pressure plates, signs, shelves, boats |
+| `#wooden` | 233 | everything made of any wood |
+| `#wood` | 61 | logs, wood and planks of every kind |
+| `#tree parts` | 34 | leaves, saplings, roots and nether fungi |
+
+**Stone and other materials**
+
+| Group | Items | What is in it |
+|---|---|---|
+| `#stone` | 22 | everything made of stone, stone bricks included |
+| `#cobblestone` | 9 | cobblestone and mossy cobblestone, and what is made of them |
+| `#deepslate` | 22 | everything made of deepslate, no ores |
+| `#granite` | 7 | everything made of granite |
+| `#diorite` | 7 | everything made of diorite |
+| `#andesite` | 7 | everything made of andesite |
+| `#tuff` | 14 | everything made of tuff |
+| `#calcite` | 13 | everything made of calcite |
+| `#cinnabar` | 13 | everything made of cinnabar |
+| `#sulfur` | 15 | everything made of sulfur |
+| `#basalt` | 3 | basalt, polished and smooth |
+| `#blackstone` | 17 | everything made of blackstone |
+| `#end stone` | 5 | everything made of end stone |
+| `#stones` | 156 | every kind of stone in the groups above, and dripstone |
+| `#sandstone` | 10 | everything made of yellow sandstone |
+| `#red sandstone` | 10 | everything made of red sandstone |
+| `#clay bricks` | 5 | the red bricks, what is made of them, and the brick item |
+| `#mud bricks` | 4 | everything made of mud bricks |
+| `#nether bricks` | 12 | nether bricks and red nether bricks, what is made of them, and the item |
+| `#bricks` | 84 | every kind of bricks, from stone bricks to nether bricks |
+| `#quartz` | 10 | quartz and everything made of it, no ore |
+| `#prismarine` | 12 | prismarine, its shards and crystals, and what is made of it |
+| `#purpur` | 4 | everything made of purpur |
+| `#resin` | 8 | resin and everything made of it |
+| `#copper` | 121 | every block made of copper, however weathered, no ore |
+| `#amethyst` | 7 | amethyst blocks, buds and shards |
+| `#ice` | 11 | every kind of ice and what is made of it |
+| `#snow` | 8 | snow and what is made of it |
+| `#soil` | 19 | dirt, sand, gravel, clay, mud and other ground |
+
+**Colours**
+
+| Group | Items | What is in it |
+|---|---|---|
+| `#white`, `#light gray`, `#gray`, `#black`, `#brown`, `#red`, `#orange`, `#yellow`, `#lime`, `#green`, `#cyan`, `#light blue`, `#blue`, `#purple`, `#magenta`, `#pink` | 20 each | everything dyed in that colour, and the dye; `#grey` and `#light grey` work too |
+| `#colors` (`#colours`) | 320 | everything dyed, and all dyes |
+
+**Kinds of block**
+
+| Group | Items | What is in it |
+|---|---|---|
+| `#glass` | 35 | glass blocks and panes of every colour |
+| `#panes` (`#glass panes`) | 17 | glass panes |
+| `#carpets` | 18 | carpets, moss carpets too |
+| `#pressure plates` | 17 | all pressure plates |
+| `#shelves` | 13 | wooden shelves |
+| `#torches` | 4 | all torches |
+| `#lights` | 50 | torches, lanterns, candles, lamps, froglights and other light sources |
+| `#minecarts` | 6 | all minecarts |
+| `#coral` | 30 | coral, coral fans and coral blocks |
+| `#heads` | 7 | mob heads and skulls |
+| `#storage` | 47 | chests, barrels, shulker boxes, bundles and decorated pots |
+| `#workstations` | 22 | crafting table, furnaces, anvils and other blocks to work at |
+| `#metal blocks` | 7 | blocks of iron, gold, copper and netherite, raw ones too |
+| `#building` (`#building blocks`) | 618 | blocks to build with: wood, stone, bricks, glass, concrete, wool, terracotta and their shapes |
+| `#decoration` (`#decorations`) | 167 | carpets, candles, banners, beds, signs, pots, paintings, heads and the like |
+
+**Sorting**
+
+| Group | Items | What is in it |
+|---|---|---|
+| `#food` | 42 | everything to eat |
+| `#raw food` | 9 | raw meat and raw fish |
+| `#cooked food` | 8 | cooked meat, cooked fish and baked potatoes |
+| `#fish` | 6 | fish, raw and cooked |
+| `#farming` | 24 | crops, seeds, hoes and bone meal |
+| `#plants` | 94 | flowers, saplings, leaves, mushrooms, vines, bushes, moss and water plants |
+| `#mob drops` (`#drops`) | 23 | what mobs drop: bones, string, gunpowder, leather, pearls... |
+| `#ores` | 19 | ore blocks and ancient debris |
+| `#raw ores` (`#raw materials`) | 3 | raw iron, copper and gold |
+| `#metals` | 10 | ingots, nuggets and raw metals |
+| `#minerals` | 38 | ores, raw metals, ingots, nuggets, gems, coal, redstone and lapis |
+| `#valuables` | 25 | diamonds, emeralds, netherite and rare finds |
+| `#weapons` | 22 | swords, spears, bows, arrows, trident, mace and shield |
+| `#armor` (`#armour`) | 41 | armour for players, horses, wolves and nautiluses |
+| `#redstone` | 72 | redstone, its components, buttons, pressure plates, bulbs and lightning rods |
+| `#brewing` | 18 | potions, bottles, the brewing stand and ingredients |
+| `#books` | 5 | books, written and enchanted ones too |
+| `#discs` (`#music discs`) | 24 | music discs |
+| `#maps` | 18 | empty maps and all others |
+| `#fireworks` | 2 | rockets and stars |
+| `#patterns` (`#banner patterns`) | 10 | banner patterns |
+| `#sherds` (`#pottery sherds`) | 23 | pottery sherds |
+| `#templates` (`#smithing templates`, `#armor trims`) | 19 | smithing templates |
+| `#spawn eggs` | 89 | all spawn eggs |
+| `#transport` | 51 | rails, minecarts, boats, saddle, harnesses, elytra and leads |
+| `#nether` | 110 | what comes from the Nether |
+| `#end` (`#the end`) | 20 | what comes from the End |
+| `#ocean` | 68 | prismarine, coral, sponges, sea plants, fish and sea treasure |
+
+A `#name` is the first of these that exists: your own alias, a group from the tables above, an item tag. A namespace
+says exactly which: `#minecraft:copper` or `#c:bricks` is always the tag, `#tally:copper` always Tally's group. These
+groups share their name with a tag and hold more than it does:
+
+| Group | The tag |
+|---|---|
+| `#copper` | `#minecraft:copper` is only the eight full blocks |
+| `#bricks` | `#c:bricks` is only the items brick, nether brick and resin brick |
+| `#stones` | `#c:stones` has the plain blocks of six stones |
+| `#end stone` | `#c:end_stones` is only the plain block |
+| `#ice` | `#c:ice` has no slabs, stairs, walls or icicles |
+| `#ores` | `#minecraft:ores` has no ancient debris |
+| `#music discs` | `#c:music_discs` has no disc fragments |
+
+`#stone` and `#cobblestone` used to find the tags `#c:stones` and `#c:cobblestones` as their singular. They are groups
+now; the tags still go by their own names, `#cobblestones` and `#c:stones`.
+
+Words without a `#` mean what they always did. `Food` and `#food` are the same, but a word also fits names: `Lights`
+includes light blue wool and `Armor` the armor stand, `#lights` and `#armor` don't.
+
 ### Example: three spruce chests
 
 | Sign | Gets |
@@ -96,14 +239,15 @@ nothing (`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -`
 | `Spruce Planks` | spruce planks |
 | `Spruce` | every other spruce item |
 
-Nothing has to be put into the chests first. The third chest leaves logs and planks to the others because their signs
+With `#spruce` on the third sign it works the same, only without leaves and saplings. Nothing has to be put into the
+chests first. The third chest leaves logs and planks to the others because their signs
 are more specific; if the log chest fills up, logs go to the third one.
 
 ### What is more specific
 
 1. The rule that names the item itself: `Stone` for stone, `=Stone`, `minecraft:stone`.
 2. Of all other rules, the one that matches fewer items, whether it is made of words, tags or a group. `Tulip` (4 items)
-   beats `#small_flowers`, and `#wool` (16) beats a word that fits 40 items.
+   beats `#small_flowers`, `#spruce` beats `#wooden`, and `#wool` (16) beats a word that fits 40 items.
 3. `#Dump`.
 4. `*`, and signs with only exclusions.
 
@@ -145,7 +289,8 @@ With Tally on the client as well, the edit screen of a sign on a chest golems so
 - how much room is left on the line, since the game ignores typing past the edge without saying so;
 - a short list of the rules, and a button that turns the helper off (kept in `config/tally-client.json`).
 
-It uses the server's aliases and settings. On a server without Tally the helper stays away and signs are edited as
+After a `#` it suggests groups first, with a line on what is in them, then item tags. It uses the server's groups,
+aliases and settings. On a server without Tally the helper stays away and signs are edited as
 usual.
 
 ## Commands
@@ -154,6 +299,7 @@ For operators:
 
 - `/tally info`: what the golems know about the chest you are looking at, what its signs mean, how many golems are in
   range, and why they leave it alone if they do.
+- `/tally groups`: all groups for signs. With a name behind it, what is in that group or item tag.
 - `/tally reload`: reads `config/tally.json` again. `/reload` does too.
 
 ## Settings
@@ -178,10 +324,10 @@ log says which one it is. A file that can't be read at all is left as it is.
 | `workingColor`, `notUnderstoodColor` | `#005A10`, `#9E0000` | The colours on pale wood (oak, birch, cherry, pale oak, bamboo). |
 | `workingColorOnDarkWood`, `notUnderstoodColorOnDarkWood` | `#5CFF5C`, `#FF7A6B` | The colours on every other wood. |
 | `ignoredWords` | `all`, `any`, `other`... | Words that mean nothing in a rule. |
-| `aliases` | `food`, `tools`, `ores`... | Your own words and the rules they stand for. |
+| `aliases` | `food`, `tools`, `ores`... | Your own words and groups, and the rules they stand for. |
 
 An alias is a list of rules, written as on a sign, but it can't use other aliases. The log names rules that match no
-item.
+item. It works as a word and with a `#`: `Snacks`, `#snacks`.
 
 ```json
 "aliases": {
@@ -189,6 +335,24 @@ item.
     "building": ["#minecraft:planks", "bricks", "-nether"]
 }
 ```
+
+The [built-in groups](#groups) are not in this file, so a new version of Tally brings new ones to every server. An
+alias of the same name changes one:
+
+```json
+"aliases": {
+    "spruce": ["#spruce", "spruce leaves"],
+    "valuables": ["diamond", "emerald"],
+    "junk": ["rotten flesh", "poisonous potato"],
+    "copper": []
+}
+```
+
+- `#spruce` now has leaves too: inside an alias, `#spruce` is still the built-in group. Where an item tag has the same
+  name, `#` inside an alias is the tag, and `#tally:copper` the group.
+- `#valuables` is replaced.
+- `#copper` is switched off, so it is the item tag again. Without such a tag the line isn't understood.
+- The words that came with Tally in this file count as yours only once you change them.
 
 ## Good to know
 
@@ -212,15 +376,17 @@ item.
 
 ## Testing
 
-Version 0.1.3+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
+Version 0.1.4+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
-- 53 unit tests of the rule language, the order of chests, settings and sign colours;
-- 54 game tests with real golems, chests and signs on a test server, also with Lithium 0.27.1 and on Minecraft 26.4.1;
-- an unmodded client on a dedicated server with Tally: sorting, sign colours, and editing a sign;
-- a scripted client with Tally: 16 checks of the sign helper and the sign colours on a server with Tally, 7 on a server
-  without it, and 4 in single player;
-- server load, on a desktop computer: 40 golems among 600 chests with items coming in all the time took 0.7 ms of each
-  tick, and unmodded golems in the same place 2.1 ms.
+- 70 unit tests of the rule language, the groups with the game's real items and tags, the order of chests, settings and
+  sign colours;
+- 58 game tests with real golems, chests and signs on a test server;
+- an unmodded client on a dedicated server with Tally: sorting with a `#spruce` chest, sign colours, `/tally groups`;
+- a scripted client with Tally on that server: 21 checks of the sign helper and the sign colours.
+
+A client with Tally on a server without it, single player, Lithium 0.27.1 beside Tally, Minecraft 26.4.1 and the server
+load were tried with 0.1.3 and not again since: 40 golems among 600 chests with items coming in all the time took 0.7 ms
+of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
 
 Not tested: sounds, long play, taking the mod out of a world, other mods beside it apart from Lithium, and proxy
 servers.

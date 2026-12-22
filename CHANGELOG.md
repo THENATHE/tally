@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.4+26.4 - 2026-12-22
+
+- Groups for signs: `#spruce` is everything made of spruce, `#stone` everything made of stone, `#red` everything dyed
+  red, and `#glass`, `#lights`, `#ores`, `#nether`, `#building`, `#mob drops`... There are 105 of them, listed in the
+  README and by `/tally groups`. Before, `#spruce` wasn't understood, and the sign helper turned it into `#spruce_logs`.
+- Names of several words may be written with spaces after a `#`: `#dark oak`, `#small flowers`.
+- `#spruce stairs` or `#spruce #stairs` is only spruce stairs.
+- Your aliases work with a `#` too, and one with the name of a built-in group changes or switches off that group. New
+  groups reach servers with an older settings file; the file isn't touched.
+- The sign helper suggests groups first and says what is in them. Tab no longer replaces a group that is already written
+  out.
+- `/tally groups` lists the groups, `/tally groups <name>` shows what one contains.
+- `#stone`, `#cobblestone`, `#end stone`, `#copper`, `#bricks`, `#stones`, `#ice`, `#ores` and `#music discs` used to be
+  item tags and are groups now. `#c:stones`, `#minecraft:copper` and so on still are the tags. Words without a `#` mean
+  exactly what they did.
+
 ## 0.1.3+26.4 - 2026-12-22
 
 - Faster in large halls. With 600 chests, half of them signed, and 81 kinds of items waiting, a golem works out its
