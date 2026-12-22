@@ -1,6 +1,7 @@
 package com.thenathe.tally.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import com.thenathe.tally.Faults;
 import com.thenathe.tally.sign.SignColors;
 import com.thenathe.tally.sign.SignFeedback;
 import java.util.List;
@@ -30,7 +31,11 @@ abstract class SignBlockEntityMixin {
     private void tally$tellWhatWasUnderstood(Player player, SignTextSlot side, List<FilteredText> lines, CallbackInfo callback) {
         SignBlockEntity sign = (SignBlockEntity) (Object) this;
         if (player instanceof ServerPlayer serverPlayer && sign.getLevel() instanceof ServerLevel level) {
-            SignFeedback.afterEditing(level, sign, serverPlayer);
+            try {
+                SignFeedback.afterEditing(level, sign, serverPlayer);
+            } catch (RuntimeException fault) {
+                Faults.report("reading the sign at " + sign.getBlockPos().toShortString(), fault);
+            }
         }
     }
 }

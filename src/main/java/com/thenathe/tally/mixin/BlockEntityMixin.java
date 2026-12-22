@@ -26,7 +26,7 @@ abstract class BlockEntityMixin {
     @Inject(method = "setChanged()V", at = @At("TAIL"))
     private void tally$contentsChanged(CallbackInfo callback) {
         if (tally$isIndexed() && level instanceof ServerLevel serverLevel) {
-            Tally.index(serverLevel).changed((BlockEntity) (Object) this);
+            Tally.updateIndex(serverLevel, index -> index.changed((BlockEntity) (Object) this));
         }
     }
 
@@ -34,7 +34,7 @@ abstract class BlockEntityMixin {
     @Inject(method = "setBlockState", at = @At("TAIL"))
     private void tally$stateChanged(CallbackInfo callback) {
         if (tally$isIndexed() && level instanceof ServerLevel serverLevel) {
-            Tally.index(serverLevel).stateChanged((BlockEntity) (Object) this);
+            Tally.updateIndex(serverLevel, index -> index.stateChanged((BlockEntity) (Object) this));
         }
     }
 

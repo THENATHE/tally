@@ -57,20 +57,32 @@ public final class TallyCommand {
 
         HitResult hit = player.pick(LOOK_DISTANCE, 1.0F, false);
         Storage storage = hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK ? index.at(block.getBlockPos()) : null;
+        if (!TallyConfig.get().enabled) {
+            source.sendSuccess(() -> Component.literal("Tally is switched off in config/tally.json, so golems behave as in the unmodded game."), false);
+        }
         if (storage == null) {
-            source.sendSuccess(() -> Component.literal("Look at a chest golems can use to see what they think of it."), false);
+            boolean lookingAtChest = hit instanceof BlockHitResult block && index.isKnown(block.getBlockPos());
+            source.sendSuccess(() -> Component.literal(lookingAtChest
+                    ? "Golems leave this chest alone: it is locked, holds loot nobody has looked at yet, or is at the edge of the loaded area."
+                    : "Look at a chest or barrel, not its sign, to see what golems make of it."), false);
             return Command.SINGLE_SUCCESS;
         }
-        int golems = golemsInRange(player, storage);
         source.sendSuccess(() -> describe(storage), false);
-        source.sendSuccess(() -> Component.literal(storage.stacks().size() + " kinds of items inside, " + storage.emptySlots()
-                + " empty slots, " + golems + (golems == 1 ? " golem" : " golems") + " in range."), false);
+        source.sendSuccess(() -> Component.literal(count(storage.stacks().size(), "kind") + " of items inside, "
+                + count(storage.emptySlots(), "empty slot") + ", " + count(golemsInRange(player, storage), "golem") + " in range."), false);
         return Command.SINGLE_SUCCESS;
+    }
+
+    private static String count(int number, String what) {
+        return number + " " + what + (number == 1 ? "" : "s");
     }
 
     private static Component describe(Storage storage) {
         if (storage.isSource()) {
             return Component.literal("A copper chest: golems take from it whatever has a place to go.");
+        }
+        if (!storage.isDestination()) {
+            return Component.literal("A barrel: golems leave all of them alone, as \"barrels\" is NONE in config/tally.json.");
         }
         ChestRule<Item> rule = storage.rule();
         if (rule == null) {

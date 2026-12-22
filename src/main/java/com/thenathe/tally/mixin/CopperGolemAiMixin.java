@@ -16,8 +16,11 @@ import org.spongepowered.asm.mixin.injection.At;
 /** Gives copper golems the index-driven sorting behaviour in the place of the vanilla one. */
 @Mixin(CopperGolemAi.class)
 abstract class CopperGolemAiMixin {
+    // Not required: golems load long after the server has started, and a mod that rewrites this method would otherwise
+    // crash it then. Tally says so in the log instead.
     @WrapOperation(
             method = "initIdleActivity",
+            require = 0,
             at = @At(value = "NEW", target = "net/minecraft/world/entity/ai/behavior/TransportItemsBetweenContainers"))
     private static TransportItemsBetweenContainers tally$sortFromTheIndex(
             float speedModifier,

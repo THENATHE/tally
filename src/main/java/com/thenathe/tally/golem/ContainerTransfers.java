@@ -1,40 +1,41 @@
 package com.thenathe.tally.golem;
 
 import com.thenathe.tally.storage.StackKey;
+import java.util.function.Consumer;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Moves items between a container and a stack in hand. Every item taken out of one place is in the returned stack
- * or the other place before the method returns, so nothing can interrupt a move half way.
+ * Moves items between a container and a golem's hand. Each step takes items off one side and adds the same number to
+ * the other, in an order that keeps the count right even if whatever listens to the container throws an exception.
  */
 final class ContainerTransfers {
     private ContainerTransfers() {
     }
 
-    /** Takes up to {@code amount} of one kind of stack, from as many slots as needed. */
-    static ItemStack take(Container container, StackKey wanted, int amount) {
+    /** Takes up to {@code amount} of one kind of stack, from as many slots as needed, and puts them in the hand. */
+    static void take(Container container, StackKey wanted, int amount, Consumer<ItemStack> hand) {
         ItemStack taken = ItemStack.EMPTY;
-        for (int slot = 0; slot < container.getContainerSize() && taken.getCount() < amount; slot++) {
-            if (!wanted.matches(container.getItem(slot))) {
-                continue;
+        try {
+            for (int slot = 0; slot < container.getContainerSize() && taken.getCount() < amount; slot++) {
+                ItemStack present = container.getItem(slot);
+                if (!wanted.matches(present)) {
+                    continue;
+                }
+                int moved = Math.min(present.getCount(), amount - taken.getCount());
+                taken = present.copyWithCount(taken.getCount() + moved);
+                container.removeItem(slot, moved);
             }
-            ItemStack part = container.removeItem(slot, amount - taken.getCount());
-            if (taken.isEmpty()) {
-                taken = part;
-            } else {
-                taken.grow(part.getCount());
-            }
+        } finally {
+            hand.accept(taken);
         }
         if (!taken.isEmpty()) {
             container.setChanged();
         }
-        return taken;
     }
 
-    /** Puts in as much as fits, topping up stacks before using empty slots, and returns what is left over. */
-    static ItemStack put(Container container, ItemStack stack) {
-        ItemStack left = stack.copy();
+    /** Puts in as much as fits, topping up stacks before using empty slots; {@code left} is what remains in the hand. */
+    static void put(Container container, ItemStack left) {
         for (int slot = 0; slot < container.getContainerSize() && !left.isEmpty(); slot++) {
             ItemStack present = container.getItem(slot);
             if (present.isEmpty() || !ItemStack.isSameItemSameComponents(present, left)) {
@@ -42,8 +43,8 @@ final class ContainerTransfers {
             }
             int moved = Math.min(left.getCount(), container.getMaxStackSize(present) - present.getCount());
             if (moved > 0) {
-                container.setItem(slot, present.copyWithCount(present.getCount() + moved));
                 left.shrink(moved);
+                container.setItem(slot, present.copyWithCount(present.getCount() + moved));
             }
         }
         for (int slot = 0; slot < container.getContainerSize() && !left.isEmpty(); slot++) {
@@ -52,6 +53,5 @@ final class ContainerTransfers {
             }
         }
         container.setChanged();
-        return left;
     }
 }

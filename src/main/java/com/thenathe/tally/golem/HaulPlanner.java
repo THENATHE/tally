@@ -3,6 +3,7 @@ package com.thenathe.tally.golem;
 import com.thenathe.tally.config.TallyConfig;
 import com.thenathe.tally.planning.DestinationOption;
 import com.thenathe.tally.planning.DestinationRanking;
+import com.thenathe.tally.rules.Specificity;
 import com.thenathe.tally.storage.Claims;
 import com.thenathe.tally.storage.StackKey;
 import com.thenathe.tally.storage.Storage;
@@ -17,6 +18,7 @@ import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 /**
@@ -138,18 +140,23 @@ final class HaulPlanner {
     private List<DestinationOption<Storage>> rank(StackKey stack, int maxStackSize, BlockPos from) {
         List<DestinationOption<Storage>> options = new ArrayList<>();
         UUID self = golem.getUUID();
+        Item item = stack.sortingItem();
         for (Storage storage : storages) {
             if (!takesItems(storage)) {
                 continue;
             }
             boolean signed = storage.rule() != null;
-            if (signed && storage.match(stack.sortingItem()) == null) {
+            Specificity match = storage.match(item);
+            if (signed && match == null) {
                 continue;
             }
-            boolean holds = storage.holds(stack.sortingItem()) || claims.isComing(storage, stack.sortingItem(), self);
+            boolean holds = storage.holds(item) || claims.isComing(storage, item, self);
             boolean empty = storage.isEmpty() && !claims.isAnythingComing(storage, self);
-            options.add(new DestinationOption<>(storage, signed, storage.match(stack.sortingItem()), holds, empty,
-                    room(storage, stack, maxStackSize), distance(storage, from)));
+            if (!signed && !holds && !empty) {
+                // Most chests of a hall, for most items; working out room and distance would be wasted on them.
+                continue;
+            }
+            options.add(new DestinationOption<>(storage, signed, match, holds, empty, room(storage, stack, maxStackSize), distance(storage, from)));
         }
         return DestinationRanking.rank(options);
     }

@@ -14,6 +14,8 @@ final class ContainerContents {
 
     /** How many of one kind of stack there are, and how many more fit on top of the stacks already there. */
     record Amount(int count, int roomOnStacks, int maxStackSize) {
+        static final Amount NONE = new Amount(0, 0, 0);
+
         Amount plus(Amount other) {
             return new Amount(count + other.count, roomOnStacks + other.roomOnStacks, maxStackSize);
         }

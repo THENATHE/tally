@@ -35,7 +35,7 @@ final class Reach {
             }
             for (Direction direction : Direction.Plane.HORIZONTAL) {
                 BlockPos beside = block.relative(direction);
-                if (chest.contains(beside)) {
+                if (chest.contains(beside) || !level.isLoaded(beside)) {
                     continue;
                 }
                 if (openAbove && isPassable(level, beside.above())) {

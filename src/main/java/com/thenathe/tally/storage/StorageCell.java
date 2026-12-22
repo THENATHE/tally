@@ -51,7 +51,7 @@ final class StorageCell {
         } else {
             kind = state.is(Blocks.BARREL) ? Kind.BARREL : Kind.OTHER;
         }
-        boolean isDouble = state.getValueOrElse(ChestBlock.TYPE, ChestType.SINGLE) != ChestType.SINGLE;
+        boolean isDouble = kind != Kind.OTHER && state.getValueOrElse(ChestBlock.TYPE, ChestType.SINGLE) != ChestType.SINGLE;
         otherHalf = isDouble ? ChestBlock.getConnectedBlockPos(pos, state) : null;
     }
 

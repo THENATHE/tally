@@ -38,8 +38,10 @@ import net.minecraft.world.level.chunk.LevelChunk;
  * lookups that nothing happened near it.
  */
 public final class StorageIndex {
-    /** Chests and signs read again in one tick, over all golems. */
+    /** Chests read again in one tick, over all golems. */
     private static final int REFRESHES_PER_TICK = 256;
+    /** How much sign text is made into rules in one tick, by {@link SignEntry#readingCost()}: 64 ordinary signs. */
+    private static final int SIGN_READING_PER_TICK = 64;
     private static final int SIGNS_RESTYLED_PER_TICK = 64;
 
     private static final class ChunkEntries {
@@ -56,6 +58,7 @@ public final class StorageIndex {
     private final Set<SignEntry> signsToRestyle = new LinkedHashSet<>();
     private long revision = 1;
     private int refreshesLeft = REFRESHES_PER_TICK;
+    private int signReadingLeft = SIGN_READING_PER_TICK;
     private long totalRefreshes;
     private long totalPlans;
 
@@ -234,6 +237,7 @@ public final class StorageIndex {
 
     public void tick() {
         refreshesLeft = REFRESHES_PER_TICK;
+        signReadingLeft = SIGN_READING_PER_TICK;
         if (claims.expire(level.getGameTime())) {
             // A claim that ran out frees its items without any chest changing.
             revision++;
@@ -276,7 +280,7 @@ public final class StorageIndex {
 
     /**
      * Every chest golems may use within the box around {@code center}, or null if this tick's budget for reading
-     * chests again ran out first; the next tick carries on where this one stopped.
+     * chests and signs ran out first; the next tick carries on where this one stopped.
      */
     public List<Storage> near(BlockPos center, int horizontalRadius, int verticalRadius) {
         totalPlans++;
@@ -287,7 +291,7 @@ public final class StorageIndex {
                 if (cell.kind() == StorageCell.Kind.OTHER || !isWithin(cell.pos, center, horizontalRadius, verticalRadius)) {
                     continue;
                 }
-                if (refreshesLeft <= 0 && isStale(cell)) {
+                if (refreshesLeft <= 0 && isStale(cell) || signReadingLeft <= 0 && hasUnreadSign(cell)) {
                     return null;
                 }
                 Storage storage = storageOf(cell);
@@ -310,10 +314,28 @@ public final class StorageIndex {
         return cell.isStale() || other != null && other.isStale();
     }
 
+    private boolean hasUnreadSign(StorageCell cell) {
+        if (!TallyConfig.get().signRules) {
+            return false;
+        }
+        for (SignEntry sign : signsOn(cell.pos, cell.otherHalf())) {
+            if (!sign.isRead()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** The chest at a block, up to date, or null if there is none golems can use. */
     public Storage at(BlockPos pos) {
         StorageCell cell = cellAt(pos);
         return cell == null || cell.kind() == StorageCell.Kind.OTHER ? null : storageOf(cell);
+    }
+
+    /** Whether there is a chest or barrel at a block, including those {@link #at} has nothing to say about. */
+    public boolean isKnown(BlockPos pos) {
+        StorageCell cell = cellAt(pos);
+        return cell != null && cell.kind() != StorageCell.Kind.OTHER;
     }
 
     private Storage storageOf(StorageCell cell) {
@@ -364,25 +386,43 @@ public final class StorageIndex {
         if (!TallyConfig.get().signRules) {
             return null;
         }
-        List<String> lines = new ArrayList<>();
-        for (SignEntry sign : signsOn(cell, other)) {
+        ChestRule<Item> first = null;
+        List<String> lines = null;
+        for (SignEntry sign : signsOn(cell.pos, other == null ? null : other.pos)) {
+            ChestRule<Item> rule = ruleOf(sign);
             // A label on a sign of its own must not count as a line of the rule beside it.
-            if (Tally.rules().rule(sign.lines()).isRule()) {
-                lines.addAll(sign.lines());
+            if (!rule.isRule()) {
+                continue;
             }
+            if (first == null) {
+                first = rule;
+                continue;
+            }
+            if (lines == null) {
+                lines = new ArrayList<>(first.lines());
+            }
+            lines.addAll(rule.lines());
         }
-        if (lines.isEmpty()) {
-            return null;
-        }
-        return Tally.rules().rule(lines);
+        return lines == null ? first : Tally.rules().rule(lines);
     }
 
-    private Set<SignEntry> signsOn(StorageCell cell, StorageCell other) {
-        Set<SignEntry> signs = new LinkedHashSet<>(signsByBlock.getOrDefault(cell.pos, Set.of()));
-        if (other != null) {
-            signs.addAll(signsByBlock.getOrDefault(other.pos, Set.of()));
+    private ChestRule<Item> ruleOf(SignEntry sign) {
+        if (!sign.isRead()) {
+            signReadingLeft -= sign.readingCost();
         }
-        return signs;
+        return sign.rule();
+    }
+
+    /** @param otherHalf the other block of a double chest, or null */
+    private Set<SignEntry> signsOn(BlockPos chest, BlockPos otherHalf) {
+        Set<SignEntry> signs = signsByBlock.getOrDefault(chest, Set.of());
+        Set<SignEntry> others = otherHalf == null ? Set.of() : signsByBlock.getOrDefault(otherHalf, Set.of());
+        if (others.isEmpty() || signs.isEmpty()) {
+            return others.isEmpty() ? signs : others;
+        }
+        Set<SignEntry> all = new LinkedHashSet<>(signs);
+        all.addAll(others);
+        return all;
     }
 
     /** The first chest golems sort into that this sign is attached to, or null. */
@@ -408,8 +448,18 @@ public final class StorageIndex {
         if (sign == null || sign.blockEntity != blockEntity) {
             return SignLines.PLAIN;
         }
-        sign.shown = linesOf(sign);
+        if (mustWait(sign)) {
+            // A chunk full of signs nobody has read yet: they go out as written and get their colours in a moment.
+            sign.shown = SignLines.PLAIN;
+            signsToRestyle.add(sign);
+        } else {
+            sign.shown = linesOf(sign);
+        }
         return sign.shown;
+    }
+
+    private boolean mustWait(SignEntry sign) {
+        return signReadingLeft <= 0 && !sign.isRead();
     }
 
     private SignLines linesOf(SignEntry sign) {
@@ -417,7 +467,7 @@ public final class StorageIndex {
         if (!config.enabled || !config.signRules || !config.signColors || destinationOf(sign.blockEntity) == null) {
             return SignLines.PLAIN;
         }
-        ChestRule<Item> rule = Tally.rules().rule(sign.lines());
+        ChestRule<Item> rule = ruleOf(sign);
         return rule.isRule() ? new SignLines(rule.statuses()) : SignLines.PLAIN;
     }
 
@@ -430,6 +480,9 @@ public final class StorageIndex {
             batch.add(sign);
         }
         for (SignEntry sign : batch) {
+            if (mustWait(sign)) {
+                return;
+            }
             signsToRestyle.remove(sign);
             if (sign.shown != null && !sign.shown.equals(linesOf(sign))) {
                 BlockState state = sign.blockEntity.getBlockState();

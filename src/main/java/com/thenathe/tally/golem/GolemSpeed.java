@@ -5,7 +5,6 @@ import com.thenathe.tally.config.TallyConfig;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -22,9 +21,8 @@ public final class GolemSpeed {
     private GolemSpeed() {
     }
 
-    /** For an entity that just loaded; anything but a copper golem is left alone. */
-    public static void apply(Entity entity) {
-        AttributeInstance speed = entity instanceof CopperGolem golem ? golem.getAttribute(Attributes.MOVEMENT_SPEED) : null;
+    public static void apply(CopperGolem golem) {
+        AttributeInstance speed = golem.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed == null) {
             return;
         }

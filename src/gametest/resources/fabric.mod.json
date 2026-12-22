@@ -11,7 +11,10 @@
             "com.thenathe.tally.gametest.SortingGameTests",
             "com.thenathe.tally.gametest.SignGameTests",
             "com.thenathe.tally.gametest.MishapGameTests",
-            "com.thenathe.tally.gametest.PaceGameTests"
+            "com.thenathe.tally.gametest.PaceGameTests",
+            "com.thenathe.tally.gametest.RobustnessGameTests",
+            "com.thenathe.tally.golem.TransferGameTests",
+            "com.thenathe.tally.storage.SignEntryGameTests"
         ]
     },
     "depends": {

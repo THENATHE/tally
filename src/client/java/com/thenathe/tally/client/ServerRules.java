@@ -39,6 +39,10 @@ final class ServerRules {
         } catch (JsonParseException unreadable) {
             settings = null;
         }
+        if (settings != null && (settings.aliases() == null || settings.ignoredWords() == null)) {
+            // From a version of Tally that says it some other way.
+            settings = null;
+        }
         tagsChanged();
     }
 

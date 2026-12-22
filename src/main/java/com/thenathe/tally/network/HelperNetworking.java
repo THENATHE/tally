@@ -102,6 +102,11 @@ public final class HelperNetworking {
         ServerPlayNetworking.registerGlobalReceiver(NearbyRequest.TYPE, (request, context) -> answer(context.player(), request.sign()));
     }
 
+    /** The tick count they are compared with starts again with the next server, which in single player is the next world. */
+    public static void forgetRequests() {
+        LAST_REQUEST.clear();
+    }
+
     public static void sendSettingsToAll(MinecraftServer server) {
         server.getPlayerList().getPlayers().forEach(HelperNetworking::sendSettings);
     }

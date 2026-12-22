@@ -341,7 +341,7 @@ public class MishapGameTests {
             List<String> answer = TestPlayers.chatLines(player);
             helper.assertTrue(answer.stream().anyMatch(line -> line.startsWith("Index: ")), "no statistics in " + answer);
             helper.assertTrue(answer.contains("Accepts 2 items: Spruce Log, Stripped Spruce Log\nNot understood: \"blorp\""), "no rule in " + answer);
-            helper.assertTrue(answer.contains("1 kinds of items inside, 26 empty slots, 1 golem in range."), "no contents in " + answer);
+            helper.assertTrue(answer.contains("1 kind of items inside, 26 empty slots, 1 golem in range."), "no contents in " + answer);
 
             commands.performPrefixedCommand(operator, "tally reload");
             helper.assertTrue(TestPlayers.chatLines(player).contains("Tally's settings and aliases were read again."), "no answer to a reload");

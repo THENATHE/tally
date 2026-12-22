@@ -97,7 +97,7 @@ public final class Storage {
     }
 
     private static ContainerContents.Amount amount(StorageCell cell, StackKey stack) {
-        return cell.contents().amounts.getOrDefault(stack, new ContainerContents.Amount(0, 0, 0));
+        return cell.contents().amounts.getOrDefault(stack, ContainerContents.Amount.NONE);
     }
 
     public long lastChange() {
@@ -108,12 +108,16 @@ public final class Storage {
         return second == null ? first.changesSince : Math.max(first.changesSince, second.changesSince);
     }
 
-    /** The real container, both halves for a double chest; null if it is gone or can't be opened. */
+    /** The real container, both halves for a double chest; null if it is gone, unloaded or can't be opened. */
     public Container open(Level level) {
         return containerAt(level, pos());
     }
 
     public static Container containerAt(Level level, BlockPos pos) {
+        // Asking for a block in a chunk on its way out would load it again, and hold up the server for that.
+        if (!level.isLoaded(pos)) {
+            return null;
+        }
         BlockState state = level.getBlockState(pos);
         if (state.getBlock() instanceof ChestBlock chest) {
             return ChestBlock.getContainer(chest, state, level, pos, false);

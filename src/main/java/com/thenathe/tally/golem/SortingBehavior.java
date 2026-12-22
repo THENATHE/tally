@@ -1,5 +1,6 @@
 package com.thenathe.tally.golem;
 
+import com.thenathe.tally.Faults;
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
 import com.thenathe.tally.storage.StackKey;
@@ -53,6 +54,9 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
     private static final double QUEUING_DISTANCE = 3.0;
 
     private static final int IDLE_CHECK_TICKS = 20;
+    /** After running into the budget for reading chests and signs, which starts afresh every tick. */
+    private static final int NEXT_READING_TICKS = 2;
+    private static final int TICKS_AFTER_FAULT = 200;
     /** Replans at least this often, for what the index can't see: an unblocked lid, a new path, a cat that got up. */
     private static final int FORCED_PLAN_TICKS = 200;
     private static final int UNREACHABLE_TICKS = 1200;
@@ -71,6 +75,8 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
         INTERACTING
     }
 
+    private static boolean installed;
+
     private Haul haul;
     private Phase phase = Phase.TRAVELLING;
     private List<BlockPos> stopBlocks = List.of();
@@ -81,6 +87,7 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
     private long nextForcedPlan;
     private BlockPos plannedAt;
     private boolean planAgainSoon;
+    private boolean ranOutOfReading;
     private final Map<BlockPos, Long> unreachableUntil = new HashMap<>();
 
     public SortingBehavior(
@@ -94,6 +101,12 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
             Predicate<TransportItemTarget> shouldQueue) {
         super(speedModifier, sourceBlocks, destinationBlocks, horizontalSearchDistance, verticalSearchDistance,
                 interactions, onStartTravelling, shouldQueue);
+        installed = true;
+    }
+
+    /** False after a golem has loaded if another mod gives golems a behaviour of its own in the place of vanilla's. */
+    public static boolean isInstalled() {
+        return installed;
     }
 
     // ---- when to work ----------------------------------------------------------------------------------------
@@ -103,6 +116,15 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
         if (!TallyConfig.get().enabled) {
             return super.checkExtraStartConditions(level, golem);
         }
+        try {
+            return hasSomethingToDo(level, golem);
+        } catch (RuntimeException fault) {
+            giveUp(level, golem, fault);
+            return false;
+        }
+    }
+
+    private boolean hasSomethingToDo(ServerLevel level, PathfinderMob golem) {
         if (golem.isLeashed() || !canWalkOrRide(golem)) {
             return false;
         }
@@ -113,10 +135,24 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
         }
         haul = plan(index, golem);
         if (haul == null) {
-            rest(golem);
+            if (ranOutOfReading) {
+                rest(golem, NEXT_READING_TICKS);
+            } else {
+                rest(golem);
+            }
             return false;
         }
         return true;
+    }
+
+    /** Leaves the golem idle for a while after an exception. What it carries stays in its hand for the next plan. */
+    private void giveUp(ServerLevel level, PathfinderMob golem, RuntimeException fault) {
+        Faults.report("planning for or moving the copper golem at " + golem.blockPosition().toShortString(), fault);
+        Tally.index(level).claims().release(golem.getUUID());
+        haul = null;
+        planAgainSoon = true;
+        endInteraction(golem);
+        rest(golem, TICKS_AFTER_FAULT);
     }
 
     private static boolean canWalkOrRide(PathfinderMob golem) {
@@ -131,9 +167,12 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
                 && index.revisionNear(golem.blockPosition(), TallyConfig.get().searchRadius) > plannedRevision;
     }
 
-    /** The cooldown memory is what lets vanilla's idle strolling run. */
     private static void rest(PathfinderMob golem) {
-        int ticks = IDLE_CHECK_TICKS + golem.getRandom().nextInt(IDLE_CHECK_TICKS / 2);
+        rest(golem, IDLE_CHECK_TICKS + golem.getRandom().nextInt(IDLE_CHECK_TICKS / 2));
+    }
+
+    /** The cooldown memory is what lets vanilla's idle strolling run. */
+    private static void rest(PathfinderMob golem, int ticks) {
         golem.getBrain().setMemory(MemoryModuleType.TRANSPORT_ITEMS_COOLDOWN_TICKS, ticks);
     }
 
@@ -184,7 +223,8 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
         unreachableUntil.values().removeIf(until -> until <= now);
 
         List<Storage> storages = storagesNear(index, golem);
-        if (storages == null) {
+        ranOutOfReading = storages == null;
+        if (ranOutOfReading) {
             planAgainSoon = true;
             return null;
         }
@@ -291,6 +331,14 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
             super.tick(level, golem, timestamp);
             return;
         }
+        try {
+            carryOn(level, golem);
+        } catch (RuntimeException fault) {
+            giveUp(level, golem, fault);
+        }
+    }
+
+    private void carryOn(ServerLevel level, PathfinderMob golem) {
         StorageIndex index = Tally.index(level);
         if (phase == Phase.INTERACTING) {
             interact(level, index, golem);
@@ -401,9 +449,15 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
             copperGolem.setState(CopperGolemState.IDLE);
         }
         if (interactionTicks >= visitTicks) {
+            List<Storage> storages = haul.isPickup() ? storagesNear(index, golem) : List.of();
+            if (storages == null) {
+                // Too much changed around here to read it all in this tick. The lid stays open for one more.
+                interactionTicks--;
+                return;
+            }
             closeChest(golem, container);
             if (haul.isPickup()) {
-                takeItems(index, golem, container);
+                takeItems(index, golem, container, storages);
             } else {
                 putItems(index, golem, container);
             }
@@ -415,10 +469,9 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
      * Takes what is best to take now rather than what was planned when the lid opened, so that a player reaching into
      * the chest in the meantime doesn't leave the golem with nothing or with something that has no place to go.
      */
-    private void takeItems(StorageIndex index, PathfinderMob golem, Container container) {
-        List<Storage> storages = storagesNear(index, golem);
+    private void takeItems(StorageIndex index, PathfinderMob golem, Container container, List<Storage> storages) {
         Storage source = index.at(haul.source());
-        if (storages == null || source == null || !source.isSource() || !golem.getMainHandItem().isEmpty()) {
+        if (source == null || !source.isSource() || !golem.getMainHandItem().isEmpty()) {
             return;
         }
         HaulPlanner planner = new HaulPlanner(golem, index, storages, storage -> !unreachableUntil.containsKey(storage.pos()));
@@ -426,15 +479,16 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
         if (now == null) {
             return;
         }
-        ItemStack taken = ContainerTransfers.take(container, now.stack(), now.amount());
-        golem.setItemSlot(EquipmentSlot.MAINHAND, taken);
+        ContainerTransfers.take(container, now.stack(), now.amount(), taken -> golem.setItemSlot(EquipmentSlot.MAINHAND, taken));
         golem.setGuaranteedDrop(EquipmentSlot.MAINHAND);
     }
 
     /** Unless the sign or the chest changed while the lid was open; then the items stay in hand for the next plan. */
     private void putItems(StorageIndex index, PathfinderMob golem, Container container) {
         if (isStillGood(index, golem)) {
-            golem.setItemSlot(EquipmentSlot.MAINHAND, ContainerTransfers.put(container, golem.getMainHandItem()));
+            ItemStack held = golem.getMainHandItem();
+            ContainerTransfers.put(container, held);
+            golem.setItemSlot(EquipmentSlot.MAINHAND, held);
         }
     }
 

@@ -1,5 +1,6 @@
 package com.thenathe.tally.sign;
 
+import com.thenathe.tally.Faults;
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
 import com.thenathe.tally.rules.LineStatus;
@@ -36,10 +37,16 @@ public final class SignColors {
         if (!level.getServer().isSameThread()) {
             return tag;
         }
-        SignLines lines = Tally.index(level).showing(sign);
-        if (lines.statuses().isEmpty()) {
+        try {
+            SignLines lines = Tally.index(level).showing(sign);
+            return lines.statuses().isEmpty() ? tag : withColors(level, sign, tag, lines);
+        } catch (RuntimeException fault) {
+            Faults.report("colouring the sign at " + sign.getBlockPos().toShortString(), fault);
             return tag;
         }
+    }
+
+    private static CompoundTag withColors(ServerLevel level, SignBlockEntity sign, CompoundTag tag, SignLines lines) {
         HolderLookup.Provider registries = level.registryAccess();
         RegistryOps<Tag> ops = registries.createSerializationContext(NbtOps.INSTANCE);
         boolean paleWood = PALE_WOOD.contains(sign.getBlockState().getMapColor(level, sign.getBlockPos()));

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -222,16 +223,22 @@ final class Yard {
 
     /** Everything of one kind inside the walls: in chests, in golems' hands and lying around. */
     int total(Item item) {
-        int total = 0;
+        return total(stack -> stack.is(item));
+    }
+
+    int totalOfAll() {
+        return total(stack -> true);
+    }
+
+    private int total(Predicate<ItemStack> counted) {
+        List<ItemStack> stacks = new ArrayList<>();
         for (BlockPos pos : containers) {
-            total += count(pos, item);
+            if (level.getBlockEntity(pos) instanceof Container container) {
+                container.forEach(stacks::add);
+            }
         }
-        for (CopperGolem golem : level.getEntitiesOfClass(CopperGolem.class, inside())) {
-            total += golem.getMainHandItem().is(item) ? golem.getMainHandItem().getCount() : 0;
-        }
-        for (ItemEntity entity : level.getEntitiesOfClass(ItemEntity.class, inside())) {
-            total += entity.getItem().is(item) ? entity.getItem().getCount() : 0;
-        }
-        return total;
+        level.getEntitiesOfClass(CopperGolem.class, inside()).forEach(golem -> stacks.add(golem.getMainHandItem()));
+        level.getEntitiesOfClass(ItemEntity.class, inside()).forEach(entity -> stacks.add(entity.getItem()));
+        return stacks.stream().filter(counted).mapToInt(ItemStack::getCount).sum();
     }
 }
