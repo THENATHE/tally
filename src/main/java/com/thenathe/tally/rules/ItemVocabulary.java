@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Pattern;
 
 /**
  * Every item by the words of its id and English name, and every item tag. Built once per data pack load, so a rule
@@ -109,6 +110,15 @@ public final class ItemVocabulary<T> {
         }
         BitSet found = new BitSet();
         forms.forEach(form -> found.or(itemsByWordForm.getOrDefault(form, NO_ITEMS)));
+        return found;
+    }
+
+    /** Items whose id, without its namespace, looks like this. */
+    BitSet withPath(Pattern pattern) {
+        BitSet found = new BitSet();
+        for (int position = 0; position < entriesByPosition.size(); position++) {
+            found.set(position, pattern.matcher(item(position).path()).matches());
+        }
         return found;
     }
 

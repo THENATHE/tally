@@ -10,6 +10,7 @@
         "fabric-gametest": [
             "com.thenathe.tally.gametest.SortingGameTests",
             "com.thenathe.tally.gametest.SignGameTests",
+            "com.thenathe.tally.gametest.GroupGameTests",
             "com.thenathe.tally.gametest.MishapGameTests",
             "com.thenathe.tally.gametest.PaceGameTests",
             "com.thenathe.tally.gametest.RobustnessGameTests",

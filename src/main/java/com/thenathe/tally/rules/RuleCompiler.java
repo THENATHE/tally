@@ -2,14 +2,19 @@ package com.thenathe.tally.rules;
 
 import java.util.ArrayList;
 import java.util.BitSet;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 
 /**
@@ -17,7 +22,7 @@ import java.util.regex.Pattern;
  * (or several, separated by commas) made of terms that must all apply:
  * <pre>
  *   spruce logs     words of the id or name, plurals and case don't matter
- *   #logs           an item tag
+ *   #spruce         a group, or an item tag
  *   =stone          only the item called exactly that; "stone" in quotes means the same
  *   spruce -leaves  a term left out of this line
  *   -leaves         a line left out of the whole chest
@@ -29,6 +34,9 @@ public final class RuleCompiler<T> {
     /** The longest line the game accepts from a player. Commands can write longer ones, which count as not understood. */
     public static final int MAX_LINE_LENGTH = 384;
     private static final String DUMP = "#dump";
+    private static final String GROUP_NAMESPACE = "tally:";
+    /** The most words the name of a group or tag may have when it is written with spaces. */
+    private static final int MAX_NAME_WORDS = 4;
     /** "-> Logs" points at the chest. */
     private static final Pattern ARROW = Pattern.compile("-+>|<-+");
 
@@ -37,9 +45,25 @@ public final class RuleCompiler<T> {
     private final Set<String> ignoredWords;
     private final Map<String, String> aliasNamesByForm = new HashMap<>();
     private final Map<String, AliasItems> resolvedAliases = new HashMap<>();
+    private final Groups groups;
+    private final Map<String, Groups.Group> groupsByName;
+    private final Map<String, String> ownAliasesByName = new HashMap<>();
+    private final Map<String, String> ownAliasesByForm = new HashMap<>();
+    private final Map<String, String> groupNamesByName = new HashMap<>();
+    private final Map<String, String> groupNamesByForm = new HashMap<>();
+    /** Groups the owner has switched off. Only {@code #tally:name} and other groups still know them. */
+    private final Set<String> switchedOff = new HashSet<>();
+    private final Map<String, AliasItems> resolvedGroups = new HashMap<>();
 
-    /** The items behind an alias; {@code everything} when one of its entries is the catch-all. */
+    /** The items behind an alias, a group or a tag; {@code everything} when one of its entries is the catch-all. */
     private record AliasItems(BitSet items, boolean everything) {
+        static AliasItems ofTag(BitSet items) {
+            return items.isEmpty() ? null : new AliasItems(items, false);
+        }
+    }
+
+    /** What stands behind a {@code #name}, and the last of the terms its name took up. */
+    private record HashName(AliasItems named, int lastTerm) {
     }
 
     /** Items a rule matches, all equally well. */
@@ -77,15 +101,39 @@ public final class RuleCompiler<T> {
      * @param ignoredWords words that may be left out of a rule, such as "all" in "all spruce"
      */
     public RuleCompiler(ItemVocabulary<T> vocabulary, Map<String, List<String>> aliases, Set<String> ignoredWords) {
+        this(vocabulary, aliases, ignoredWords, Groups.NONE);
+    }
+
+    public RuleCompiler(ItemVocabulary<T> vocabulary, Map<String, List<String>> aliases, Set<String> ignoredWords, Groups groups) {
         this.vocabulary = vocabulary;
         this.aliases = aliases;
         this.ignoredWords = ignoredWords;
+        this.groups = groups;
+        this.groupsByName = groups.byName();
         for (String alias : aliases.keySet()) {
             String name = String.join(" ", Words.split(alias));
             for (String form : Words.forms(name)) {
                 aliasNamesByForm.putIfAbsent(form, alias);
             }
         }
+        nameGroups();
+    }
+
+    private void nameGroups() {
+        groupsByName.forEach((name, group) -> {
+            groupNamesByName.put(name, name);
+            group.also().forEach(other -> groupNamesByName.put(other, name));
+        });
+        for (String alias : groups.ownAliases()) {
+            String name = String.join(" ", Words.split(alias));
+            if (aliases.getOrDefault(alias, List.of()).stream().allMatch(String::isBlank)) {
+                switchedOff.add(groupNamesByName.get(name));
+            } else {
+                ownAliasesByName.put(name, alias);
+            }
+        }
+        ownAliasesByName.forEach((name, alias) -> Words.forms(name).forEach(form -> ownAliasesByForm.putIfAbsent(form, alias)));
+        groupNamesByName.forEach((name, group) -> Words.forms(name).forEach(form -> groupNamesByForm.putIfAbsent(form, group)));
     }
 
     public ItemVocabulary<T> vocabulary() {
@@ -96,16 +144,56 @@ public final class RuleCompiler<T> {
         return aliases.keySet();
     }
 
+    /** Whether this works as a word of its own, without a #. */
+    boolean isAlias(String name) {
+        return alias(name) != null;
+    }
+
     /** The entries of the alias table that stand for no item, by alias: misspelt ones, and ones that name another alias. */
     public Map<String, List<String>> aliasRulesNotUnderstood() {
         Map<String, List<String>> unknown = new LinkedHashMap<>();
-        aliases.forEach((alias, rules) -> {
-            List<String> withoutItems = rules.stream().filter(rule -> !rule.isBlank() && aliasRule(rule).isEmpty()).toList();
-            if (!withoutItems.isEmpty()) {
-                unknown.put(alias, withoutItems);
+        aliases.forEach((alias, rules) -> addRulesWithoutItems(unknown, alias, rules, false));
+        return unknown;
+    }
+
+    /** The same for the built-in groups, whose items may be gone from a tag. */
+    public Map<String, List<String>> groupRulesNotUnderstood() {
+        Map<String, List<String>> unknown = new LinkedHashMap<>();
+        groupsByName.forEach((name, group) -> addRulesWithoutItems(unknown, name, group.items(), true));
+        return unknown;
+    }
+
+    private void addRulesWithoutItems(Map<String, List<String>> unknown, String name, List<String> rules, boolean builtIn) {
+        List<String> withoutItems = rules.stream().filter(rule -> !rule.isBlank() && listItems(rule, builtIn).isEmpty()).toList();
+        if (!withoutItems.isEmpty()) {
+            unknown.put(name, withoutItems);
+        }
+    }
+
+    /** The built-in groups in use, by heading, without those that hold nothing or that the owner has replaced. */
+    public Map<String, List<String>> groupNames() {
+        Map<String, List<String>> names = new LinkedHashMap<>();
+        groups.sections().forEach((heading, section) -> {
+            List<String> inUse = section.keySet().stream()
+                    .filter(name -> !switchedOff.contains(name) && !ownAliasesByName.containsKey(name) && group(name) != null)
+                    .toList();
+            if (!inUse.isEmpty()) {
+                names.put(heading, inUse);
             }
         });
-        return unknown;
+        return names;
+    }
+
+    /** The owner's own aliases, which can be written with a # as well. */
+    public Set<String> ownGroupNames() {
+        return Collections.unmodifiableSet(new TreeSet<>(ownAliasesByName.keySet()));
+    }
+
+    /** The built-in group a player means by {@code #name}, or null if there is none or something else goes by that name. */
+    public Groups.Group builtInGroup(String name) {
+        String plain = String.join(" ", Words.split(name));
+        String group = groupNamesByName.get(plain);
+        return ownAliasesByName.containsKey(plain) || switchedOff.contains(group) ? null : groupsByName.get(group);
     }
 
     /** The rule for a chest whose signs together say {@code lines}. */
@@ -225,14 +313,29 @@ public final class RuleCompiler<T> {
         boolean anything = false;
         boolean dump = false;
         boolean nextIsLeftOut = false;
-        for (String term : text.split("\\s+")) {
+        boolean groupOfEverything = false;
+        String[] terms = text.split("\\s+");
+        for (int index = 0; index < terms.length; index++) {
+            String term = terms[index];
             boolean exclusion = nextIsLeftOut || !term.isEmpty() && isExclusionMark(term.charAt(0));
             String body = !term.isEmpty() && isExclusionMark(term.charAt(0)) ? term.substring(1) : term;
             nextIsLeftOut = exclusion && body.isEmpty();
             if (body.isEmpty()) {
                 continue;
             }
-            if (exclusion) {
+            if (body.startsWith("#") && !body.equalsIgnoreCase(DUMP)) {
+                HashName name = hashName(terms, index, body.substring(1), aliasesAllowed);
+                if (name == null) {
+                    return List.of();
+                }
+                index = name.lastTerm();
+                if (exclusion) {
+                    leftOut.or(name.named().items());
+                } else {
+                    tagged.add(name.named().items());
+                    groupOfEverything |= name.named().everything();
+                }
+            } else if (exclusion) {
                 List<Matches> matched = compileExclusion(body, aliasesAllowed);
                 if (matched.isEmpty()) {
                     return List.of();
@@ -242,12 +345,6 @@ public final class RuleCompiler<T> {
                 anything = true;
             } else if (body.equalsIgnoreCase(DUMP)) {
                 dump = true;
-            } else if (body.startsWith("#")) {
-                BitSet items = tagItems(body.substring(1));
-                if (items.isEmpty()) {
-                    return List.of();
-                }
-                tagged.add(items);
             } else if (body.contains(":")) {
                 return exactMatch(positionById(body));
             } else {
@@ -261,6 +358,8 @@ public final class RuleCompiler<T> {
             // A whole chest is a dump or it isn't, and a group in the settings can't be one.
             boolean alone = aliasesAllowed && tagged.isEmpty() && words.isEmpty();
             matched = alone ? List.of(Matches.of(vocabulary.allItems(), Specificity.Tier.DUMP)) : List.of();
+        } else if (groupOfEverything && tagged.size() == 1 && words.isEmpty()) {
+            matched = List.of(Matches.of(tagged.getFirst(), Specificity.Tier.ANYTHING));
         } else if (!tagged.isEmpty()) {
             matched = matchTags(tagged, words, aliasesAllowed);
         } else if (!words.isEmpty()) {
@@ -303,8 +402,86 @@ public final class RuleCompiler<T> {
         return colon < 0 ? -1 : vocabulary.byId(id.substring(0, colon).toLowerCase(Locale.ROOT), id.substring(colon + 1).toLowerCase(Locale.ROOT));
     }
 
-    private BitSet tagItems(String tag) {
-        String id = tag.toLowerCase(Locale.ROOT);
+    /**
+     * The group or tag whose name starts at a term. Names of several words may be written with spaces, so the longest
+     * name comes first: "#dark oak stairs" is the group "dark oak" and the word "stairs". Null if there is no such name.
+     */
+    private HashName hashName(String[] terms, int first, String firstWord, boolean onSign) {
+        List<String> names = new ArrayList<>(List.of(firstWord.toLowerCase(Locale.ROOT)));
+        for (int next = first + 1; next < terms.length && names.size() < MAX_NAME_WORDS && isPlainWord(terms[next]); next++) {
+            names.add(names.getLast() + "_" + terms[next].toLowerCase(Locale.ROOT));
+        }
+        for (int words = names.size(); words > 0; words--) {
+            AliasItems named = named(names.get(words - 1), onSign);
+            if (named != null) {
+                return new HashName(named, first + words - 1);
+            }
+        }
+        return null;
+    }
+
+    private static boolean isPlainWord(String term) {
+        return !term.isEmpty() && Character.isLetterOrDigit(term.charAt(0)) && !term.contains(":") && !term.contains("*");
+    }
+
+    /**
+     * What {@code #id} stands for. On a sign the owner's own aliases come first, then the built-in groups, then item tags,
+     * then the aliases that came with Tally; a name written exactly goes before one that only fits as a plural. Inside an
+     * alias an item tag comes first, so that rules from before there were groups keep their meaning.
+     */
+    private AliasItems named(String id, boolean onSign) {
+        if (id.startsWith(GROUP_NAMESPACE)) {
+            AliasItems group = groupOrPlural(id.substring(GROUP_NAMESPACE.length()));
+            return group != null ? group : AliasItems.ofTag(vocabulary.tagged(id));
+        }
+        if (groups == Groups.NONE || id.contains(":")) {
+            return AliasItems.ofTag(tagItems(id));
+        }
+        if (!onSign) {
+            AliasItems tag = AliasItems.ofTag(tagItems(id));
+            return tag != null ? tag : groupOrPlural(id);
+        }
+
+        String name = String.join(" ", Words.split(id));
+        List<Supplier<AliasItems>> meanings = List.of(
+                () -> aliasItems(ownAliasesByName.get(name)),
+                () -> groupInUse(groupNamesByName.get(name)),
+                () -> AliasItems.ofTag(vocabulary.tagged(id)),
+                () -> aliasItems(byForm(ownAliasesByForm, name)),
+                () -> groupInUse(byForm(groupNamesByForm, name)),
+                () -> AliasItems.ofTag(tagItems(id)),
+                () -> alias(name));
+        return meanings.stream().map(Supplier::get).filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    private AliasItems groupOrPlural(String written) {
+        String name = String.join(" ", Words.split(written));
+        AliasItems group = group(groupNamesByName.get(name));
+        return group != null ? group : group(byForm(groupNamesByForm, name));
+    }
+
+    private AliasItems groupInUse(String name) {
+        return switchedOff.contains(name) ? null : group(name);
+    }
+
+    private static String byForm(Map<String, String> namesByForm, String name) {
+        return Words.forms(name).stream().map(namesByForm::get).filter(Objects::nonNull).findFirst().orElse(null);
+    }
+
+    /** The items of the built-in group with this name, or null if there is none or nothing in it. */
+    private AliasItems group(String name) {
+        if (name == null) {
+            return null;
+        }
+        if (!resolvedGroups.containsKey(name)) {
+            // Seen as empty meanwhile, so groups that name each other can't loop.
+            resolvedGroups.put(name, null);
+            resolvedGroups.put(name, resolve(groupsByName.get(name).items(), true));
+        }
+        return resolvedGroups.get(name);
+    }
+
+    private BitSet tagItems(String id) {
         BitSet items = vocabulary.tagged(id);
         if (items.isEmpty()) {
             items = vocabulary.tagged(id + "s");
@@ -379,21 +556,19 @@ public final class RuleCompiler<T> {
     }
 
     private AliasItems alias(String name) {
-        for (String form : Words.forms(name)) {
-            String alias = aliasNamesByForm.get(form);
-            if (alias != null) {
-                return resolvedAliases.computeIfAbsent(alias, this::resolveAlias);
-            }
-        }
-        return null;
+        return aliasItems(byForm(aliasNamesByForm, name));
     }
 
-    /** An alias's own rules cannot use aliases, so the table can never loop. */
-    private AliasItems resolveAlias(String alias) {
+    /** The items of the alias with this key in the table. Its own rules cannot use aliases, so the table can never loop. */
+    private AliasItems aliasItems(String alias) {
+        return alias == null ? null : resolvedAliases.computeIfAbsent(alias, key -> resolve(aliases.get(key), false));
+    }
+
+    private AliasItems resolve(List<String> rules, boolean builtIn) {
         BitSet items = new BitSet();
         BitSet excluded = new BitSet();
         boolean everything = false;
-        for (String rule : aliases.get(alias)) {
+        for (String rule : rules) {
             String text = rule.strip();
             if (text.isEmpty()) {
                 continue;
@@ -401,15 +576,21 @@ public final class RuleCompiler<T> {
             everything |= text.equals("*");
             boolean exclusion = isExclusionMark(text.charAt(0));
             BitSet target = exclusion ? excluded : items;
-            aliasRule(text).forEach(matches -> target.or(matches.items()));
+            target.or(listItems(text, builtIn));
         }
         items.andNot(excluded);
         return items.isEmpty() ? null : new AliasItems(items, everything);
     }
 
-    /** What one entry of an alias matches, whether it adds those items or leaves them out. */
-    private List<Matches> aliasRule(String rule) {
+    /** What one entry of an alias or a built-in group matches, whether it adds those items or leaves them out. */
+    private BitSet listItems(String rule, boolean builtIn) {
         String text = rule.strip();
-        return compileExpression(isExclusionMark(text.charAt(0)) ? text.substring(1) : text, false);
+        text = isExclusionMark(text.charAt(0)) ? text.substring(1) : text;
+        if (builtIn && text.length() > 1 && text.contains("*")) {
+            return vocabulary.withPath(Pattern.compile(text.replace("*", ".*")));
+        }
+        BitSet items = new BitSet();
+        compileExpression(text, false).forEach(matches -> items.or(matches.items()));
+        return items;
     }
 }

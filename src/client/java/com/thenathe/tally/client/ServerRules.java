@@ -3,6 +3,7 @@ package com.thenathe.tally.client;
 import com.google.gson.JsonParseException;
 import com.thenathe.tally.config.TallyConfig;
 import com.thenathe.tally.network.HelperNetworking;
+import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.RuleBook;
 import com.thenathe.tally.rules.RuleCompletions;
 import com.thenathe.tally.storage.SignAttachment;
@@ -62,7 +63,8 @@ final class ServerRules {
 
     static RuleBook rules() {
         if (rules == null) {
-            rules = new RuleBook(settings.aliases(), settings.ignoredWords());
+            boolean knowsGroups = settings.groups() != null && settings.groups().sections() != null && settings.groups().ownAliases() != null;
+            rules = new RuleBook(settings.aliases(), settings.ignoredWords(), knowsGroups ? settings.groups() : Groups.NONE);
             completions = new RuleCompletions<>(rules.compiler());
         }
         return rules;

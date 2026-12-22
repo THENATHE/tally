@@ -3,6 +3,7 @@ package com.thenathe.tally.network;
 import com.google.gson.Gson;
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.RuleCompiler;
 import com.thenathe.tally.storage.Storage;
 import com.thenathe.tally.storage.StorageIndex;
@@ -41,10 +42,16 @@ public final class HelperNetworking {
     private static final double EXTRA_REACH = 4.0;
     private static final Map<UUID, Long> LAST_REQUEST = new HashMap<>();
 
-    /** The part of the server's settings that decides what a sign means. */
-    public record Settings(boolean signRules, TallyConfig.Barrels barrels, List<String> ignoredWords, Map<String, List<String>> aliases) {
+    /**
+     * The part of the server's settings that decides what a sign means.
+     *
+     * @param groups what {@code #name} can mean there; missing from servers with a Tally older than 0.1.4
+     */
+    public record Settings(boolean signRules, TallyConfig.Barrels barrels, List<String> ignoredWords, Map<String, List<String>> aliases,
+                           Groups groups) {
         public static Settings of(TallyConfig config) {
-            return new Settings(config.enabled && config.signRules, config.barrels, config.ignoredWords, config.aliases);
+            return new Settings(config.enabled && config.signRules, config.barrels, config.ignoredWords, config.aliases,
+                    Groups.builtIn(config.ownAliases()));
         }
     }
 

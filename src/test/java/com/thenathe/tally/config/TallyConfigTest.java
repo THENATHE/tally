@@ -10,9 +10,21 @@ import com.google.gson.JsonParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class TallyConfigTest {
+    @Test
+    void onlyAliasesTheOwnerWroteAreTheOwners() {
+        assertEquals(Set.of(), TallyConfig.fromJson(new TallyConfig().toJson()).ownAliases());
+        TallyConfig settings = new TallyConfig();
+        settings.aliases.put("snacks", List.of("cookie"));
+        settings.aliases.put("food", List.of("#c:foods"));
+        settings.aliases.put("spruce", List.of());
+        settings.aliases.remove("tools");
+        assertEquals(Set.of("snacks", "food", "spruce"), TallyConfig.fromJson(settings.toJson()).ownAliases());
+    }
+
     @Test
     void settingsSurviveBeingWrittenAndRead() {
         TallyConfig settings = new TallyConfig();

@@ -49,7 +49,7 @@ final class SignHelper {
     private static final int ITEM_SIZE = 16;
     private static final int SUGGESTIONS = 8;
     private static final int NAMES_SHOWN = 4;
-    private static final int CHEAT_SHEET_LINES = 10;
+    private static final int CHEAT_SHEET_LINES = 12;
 
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFC8C8C8;
@@ -245,7 +245,7 @@ final class SignHelper {
         return ClientSettings.get().signHelper && panelWidth() >= MIN_PANEL_WIDTH;
     }
 
-    /** Tab takes the first suggestion; without one it moves on to the next line as usual. */
+    /** Tab takes the first suggestion; without one, or once it is written out, it moves on to the next line as usual. */
     private boolean keyPressed(KeyEvent event) {
         if (!isShown() || cheatSheet || !event.isCycleFocus() || event.hasShiftDown() || suggestions.isEmpty()) {
             return false;
@@ -270,7 +270,7 @@ final class SignHelper {
 
     private boolean take(SuggestionRow row) {
         EditBox line = focusedLine();
-        if (line == null || !row.fits()) {
+        if (line == null || !row.fits() || line.getValue().equals(row.completion().line())) {
             return false;
         }
         line.setValue(row.completion().line());
@@ -370,9 +370,14 @@ final class SignHelper {
         List<FormattedCharSequence> hint = suggestions.isEmpty()
                 ? font.split(Component.translatable(line.getValue().isBlank() ? "tally.helper.start" : "tally.helper.no_suggestions"), width)
                 : List.of();
+        SuggestionRow hovered = suggestionAt(graphics.mouseX(), graphics.mouseY());
+        SuggestionRow highlighted = hovered != null || suggestions.isEmpty() ? hovered : suggestions.getFirst();
+        List<FormattedCharSequence> about = highlighted == null || highlighted.completion().about().isEmpty()
+                ? List.of()
+                : font.split(Component.literal(highlighted.completion().about()), width);
         boolean full = isNearlyFull(line);
         List<FormattedCharSequence> roomText = font.split(Component.translatable(full ? "tally.helper.line_full" : "tally.helper.line_room"), width);
-        int height = LINE_HEIGHT + 3 + (suggestions.size() + hint.size() + roomText.size()) * LINE_HEIGHT + 8;
+        int height = LINE_HEIGHT + 3 + (suggestions.size() + hint.size() + about.size() + roomText.size()) * LINE_HEIGHT + 8 + (about.isEmpty() ? 0 : 3);
         TooltipRenderUtil.extractTooltipBackground(graphics, x, y, width, height, null);
         graphics.text(font, Component.translatable(suggestions.isEmpty() ? "tally.helper.suggestions" : "tally.helper.suggestions_tab"), x, y, TITLE_COLOR);
         y += LINE_HEIGHT + 3;
@@ -380,12 +385,16 @@ final class SignHelper {
             graphics.text(font, text, x, y, TEXT_COLOR);
             y += LINE_HEIGHT;
         }
-        SuggestionRow hovered = suggestionAt(graphics.mouseX(), graphics.mouseY());
         for (SuggestionRow row : suggestions) {
-            drawSuggestion(graphics, row, row == hovered || hovered == null && row == suggestions.getFirst());
+            drawSuggestion(graphics, row, row == highlighted);
             y += LINE_HEIGHT;
         }
         y += 3;
+        for (FormattedCharSequence text : about) {
+            graphics.text(font, text, x, y, FAINT_COLOR);
+            y += LINE_HEIGHT;
+        }
+        y += about.isEmpty() ? 0 : 3;
         drawRoomBar(graphics, line, x, y, width, full);
         y += 5;
         for (FormattedCharSequence text : roomText) {

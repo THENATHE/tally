@@ -5,28 +5,41 @@ import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+import net.fabricmc.fabric.api.tag.convention.v2.ConventionalItemTags;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Items;
 
-/** The game's real items as strings, with the few tags the tests need written out by id pattern. */
+/** The game's real items as strings, once with a few tags written out by id pattern and once with all the real ones. */
 final class GameItems {
     static final ItemVocabulary<String> VOCABULARY = load();
+    static final ItemVocabulary<String> WITH_REAL_TAGS = withRealTags();
 
     private GameItems() {
     }
 
-    private static ItemVocabulary<String> load() {
+    private static List<String> addItems(ItemVocabulary.Builder<String> builder) {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        ItemVocabulary.Builder<String> builder = ItemVocabulary.builder();
         List<String> ids = new ArrayList<>();
         JsonObject names = englishNames();
         for (var item : BuiltInRegistries.ITEM) {
@@ -35,6 +48,60 @@ final class GameItems {
             builder.item(id.getPath(), id.getNamespace(), id.getPath(), names.has(key) ? names.get(key).getAsString() : "");
             ids.add(id.getPath());
         }
+        return ids;
+    }
+
+    /** What a server knows: every item tag of the game and of Fabric API, and items of a mod that has none. */
+    private static ItemVocabulary<String> withRealTags() {
+        ItemVocabulary.Builder<String> builder = ItemVocabulary.builder();
+        addItems(builder);
+        for (String modded : List.of("spruce_table", "red_sandstone_pillar", "marble_bricks", "spruce_leaves_pile")) {
+            builder.item("mod:" + modded, "mod", modded, "");
+        }
+        Map<String, List<String>> written = new TreeMap<>();
+        for (Class<?> origin : List.of(Items.class, ConventionalItemTags.class)) {
+            readTags(Path.of(URI.create(origin.getProtectionDomain().getCodeSource().getLocation().toString())), written);
+        }
+        written.keySet().forEach(tag -> builder.tag(tag, resolve(tag, written)));
+        builder.tag("tally:is/block", BuiltInRegistries.ITEM.stream().filter(BlockItem.class::isInstance)
+                .map(item -> BuiltInRegistries.ITEM.getKey(item).getPath()).toList());
+        builder.tag("tally:is/edible", List.of("bread", "cod_bucket"));
+        return builder.build();
+    }
+
+    private static void readTags(Path jar, Map<String, List<String>> tags) {
+        Pattern file = Pattern.compile("data/([^/]+)/tags/item/(.+)\\.json");
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            for (ZipEntry entry : Collections.list(zip.entries())) {
+                Matcher name = file.matcher(entry.getName());
+                if (name.matches()) {
+                    try (Reader reader = new InputStreamReader(zip.getInputStream(entry), StandardCharsets.UTF_8)) {
+                        List<String> values = tags.computeIfAbsent(name.group(1) + ":" + name.group(2), unused -> new ArrayList<>());
+                        JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("values").forEach(value ->
+                                values.add(value.isJsonObject() ? value.getAsJsonObject().get("id").getAsString() : value.getAsString()));
+                    }
+                }
+            }
+        } catch (IOException exception) {
+            throw new RuntimeException(exception);
+        }
+    }
+
+    private static Set<String> resolve(String tag, Map<String, List<String>> written) {
+        Set<String> items = new LinkedHashSet<>();
+        for (String value : written.getOrDefault(tag, List.of())) {
+            if (value.startsWith("#")) {
+                items.addAll(resolve(value.substring(1), written));
+            } else {
+                items.add(value.replace("minecraft:", ""));
+            }
+        }
+        return items;
+    }
+
+    private static ItemVocabulary<String> load() {
+        ItemVocabulary.Builder<String> builder = ItemVocabulary.builder();
+        List<String> ids = addItems(builder);
         Map<String, String> tagPatterns = new LinkedHashMap<>();
         tagPatterns.put("minecraft:logs", ".*_(log|wood|stem|hyphae)|(stripped_)?bamboo_block");
         tagPatterns.put("minecraft:planks", ".*_planks");

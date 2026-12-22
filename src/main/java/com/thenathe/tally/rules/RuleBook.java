@@ -11,10 +11,13 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
@@ -34,8 +37,8 @@ public final class RuleBook {
         }
     };
 
-    public RuleBook(Map<String, List<String>> aliases, Collection<String> ignoredWords) {
-        this.compiler = new RuleCompiler<>(readRegistry(), aliases, new LinkedHashSet<>(ignoredWords));
+    public RuleBook(Map<String, List<String>> aliases, Collection<String> ignoredWords, Groups groups) {
+        this.compiler = new RuleCompiler<>(readRegistry(), aliases, new LinkedHashSet<>(ignoredWords), groups);
     }
 
     public RuleCompiler<Item> compiler() {
@@ -58,7 +61,14 @@ public final class RuleBook {
         }
         BuiltInRegistries.ITEM.getTags().forEach(tag ->
                 builder.tag(tag.key().location().toString(), tag.stream().map(Holder::value).toList()));
+        // What no tag says, for the built-in groups.
+        builder.tag("tally:is/block", itemsThat(item -> item instanceof BlockItem));
+        builder.tag("tally:is/edible", itemsThat(item -> item.components().has(DataComponents.FOOD)));
         return builder.build();
+    }
+
+    private static List<Item> itemsThat(Predicate<Item> condition) {
+        return BuiltInRegistries.ITEM.stream().filter(condition).toList();
     }
 
     /**

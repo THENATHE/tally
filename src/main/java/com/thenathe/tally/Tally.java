@@ -5,6 +5,7 @@ import com.thenathe.tally.config.TallyConfig;
 import com.thenathe.tally.golem.GolemSpeed;
 import com.thenathe.tally.golem.SortingBehavior;
 import com.thenathe.tally.network.HelperNetworking;
+import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.RuleBook;
 import com.thenathe.tally.storage.StorageIndex;
 import java.util.IdentityHashMap;
@@ -41,9 +42,12 @@ public final class Tally implements ModInitializer {
     /** The rule language as the running server understands it. */
     public static RuleBook rules() {
         if (rules == null) {
-            rules = new RuleBook(TallyConfig.get().aliases, TallyConfig.get().ignoredWords);
+            TallyConfig config = TallyConfig.get();
+            rules = new RuleBook(config.aliases, config.ignoredWords, Groups.builtIn(config.ownAliases()));
             rules.compiler().aliasRulesNotUnderstood().forEach((alias, unknown) ->
                     LOGGER.warn("tally.json: the alias \"{}\" has rules that match no item: {}", alias, unknown));
+            rules.compiler().groupRulesNotUnderstood().forEach((group, unknown) ->
+                    LOGGER.warn("The built-in group #{} has rules that match no item: {}", group, unknown));
         }
         return rules;
     }

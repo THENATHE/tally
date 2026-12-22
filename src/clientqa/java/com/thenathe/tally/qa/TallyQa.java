@@ -200,6 +200,29 @@ public final class TallyQa implements FabricClientGameTest {
         qa.check("the dump line has the working colour", Integer.valueOf(WORKING_COLOR).equals(colorOf(signLines(SIGN).getFirst())), signLines(SIGN));
         qa.check("the action bar explains the dump", QaMessages.takeOverlay().contains("Golems sort here: whatever no other chest has or asks for"), "");
         qa.screenshot("08-dump-sign");
+
+        qa.section("a group");
+        placeSignedChest(qa::console);
+        openSign();
+        type("#spr");
+        qa.screenshot("09-helper-group-suggestions");
+        press(InputConstants.KEY_TAB);
+        qa.check("Tab completes the group, not a longer tag", typed().getFirst().equals("#spruce"), typed());
+        qa.screenshot("10-helper-group-preview");
+        press(InputConstants.KEY_TAB);
+        type("#dark o");
+        press(InputConstants.KEY_TAB);
+        qa.check("Tab goes on from a finished group, and completes names with spaces", typed().subList(0, 2).equals(List.of("#spruce", "#dark oak")), typed());
+        press(InputConstants.KEY_RETURN);
+        type("-#planks");
+        qa.screenshot("11-helper-groups");
+        qa.overlay();
+        press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(15);
+        qa.check("group lines have the working colour", signLines(SIGN).subList(0, 3).stream().allMatch(line -> Integer.valueOf(WORKING_COLOR).equals(colorOf(line))),
+                signLines(SIGN));
+        qa.check("the action bar names items", QaMessages.takeOverlay().stream().anyMatch(line -> line.startsWith("Golems sort here:") && line.contains("Spruce")), "");
+        qa.screenshot("12-group-sign");
     }
 
     // ---- without Tally on the server --------------------------------------------------------------------------

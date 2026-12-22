@@ -15,8 +15,9 @@ public final class RuleCompletions<T> {
     /**
      * @param line    the whole line once the suggestion is taken
      * @param matches how many items the line then matches
+     * @param about   what the group holds that was suggested, or empty
      */
-    public record Completion(String line, int matches) {
+    public record Completion(String line, int matches, String about) {
     }
 
     private final RuleCompiler<T> compiler;
@@ -46,20 +47,22 @@ public final class RuleCompletions<T> {
         String mark = !term.isEmpty() && "-!".indexOf(term.charAt(0)) >= 0 ? term.substring(0, 1) : "";
         String partial = term.substring(mark.length()).toLowerCase(Locale.ROOT);
 
+        Map<String, Completion> completions = new LinkedHashMap<>();
         Set<String> endings = new LinkedHashSet<>();
+        if (partial.startsWith("#") && line.substring(comma).strip().startsWith("#") && "#dump".startsWith(partial)) {
+            addCompletion(completions, before, "#Dump", line);
+        }
+        addGroups(completions, before, rule, limit);
         if (partial.startsWith("#")) {
-            boolean onItsOwn = line.substring(comma).strip().startsWith("#");
-            if (onItsOwn && "#dump".startsWith(partial)) {
-                endings.add("#Dump");
-            }
             endings.addAll(tagsStartingWith(partial.substring(1)));
         } else if (partial.contains("_") || partial.contains(":")) {
             endings.addAll(idsStartingWith(partial));
         } else {
             endings.addAll(wordsStartingWith(partial, earlierTerms));
         }
-
-        Map<String, Completion> completions = new LinkedHashMap<>();
+        if (completions.size() >= limit) {
+            return List.copyOf(completions.values());
+        }
         for (String ending : endings) {
             addCompletion(completions, before, earlierTerms + mark + ending, line);
             if (completions.size() >= limit) {
@@ -79,14 +82,56 @@ public final class RuleCompletions<T> {
         String line = before + rule;
         int matches = compiler.matches(rule).size();
         if (matches > 0 && !line.equalsIgnoreCase(typed)) {
-            completions.putIfAbsent(line, new Completion(line, matches));
+            completions.putIfAbsent(line, new Completion(line, matches, aboutOnly(rule)));
         }
+    }
+
+    /** What a rule that is nothing but a group holds. */
+    private String aboutOnly(String rule) {
+        Groups.Group group = rule.startsWith("#") ? compiler.builtInGroup(rule.substring(1)) : null;
+        return group == null ? "" : group.about();
+    }
+
+    /**
+     * The groups whose name starts like the text after the last #, which may have spaces in it. A name that is already
+     * complete stays the first suggestion, so that Tab doesn't turn "#spruce" into some longer tag.
+     */
+    private void addGroups(Map<String, Completion> completions, String before, String rule, int limit) {
+        int hash = rule.lastIndexOf('#');
+        if (hash < 0 || hash > 0 && " -!".indexOf(rule.charAt(hash - 1)) < 0) {
+            return;
+        }
+        String typed = rule.substring(hash + 1);
+        String partial = typed.toLowerCase(Locale.ROOT).replace('_', ' ');
+        for (String name : groupsStartingWith(partial)) {
+            String ending = name.equals(partial) ? typed : name;
+            String completed = rule.substring(0, hash + 1) + ending;
+            int matches = compiler.matches(completed).size();
+            if (matches > 0 && completions.size() < limit) {
+                completions.putIfAbsent(before + completed, new Completion(before + completed, matches, aboutOnly("#" + name)));
+            }
+        }
+    }
+
+    /** Each group once, by the first of its names that fits; the shortest first. */
+    private List<String> groupsStartingWith(String partial) {
+        Set<String> names = new LinkedHashSet<>(compiler.ownGroupNames());
+        compiler.groupNames().values().forEach(section -> section.forEach(group -> {
+            List<String> all = new ArrayList<>(List.of(group));
+            all.addAll(compiler.builtInGroup(group).also());
+            all.stream().filter(name -> name.startsWith(partial)).findFirst().ifPresent(names::add);
+        }));
+        return names.stream().filter(name -> name.startsWith(partial))
+                .sorted(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder())).toList();
     }
 
     private List<String> tagsStartingWith(String partial) {
         Set<String> tags = new LinkedHashSet<>();
         for (String id : vocabulary.tagIds()) {
             String path = id.substring(id.indexOf(':') + 1);
+            if (id.startsWith("tally:")) {
+                continue;
+            }
             if (path.startsWith(partial)) {
                 tags.add("#" + path);
             } else if (partial.contains(":") && id.startsWith(partial)) {
@@ -109,7 +154,7 @@ public final class RuleCompletions<T> {
         return ids;
     }
 
-    /** Aliases and item words, limited to items that fit the terms before; the words that cover the most come first. */
+    /** Aliases, item words and groups, limited to items that fit the terms before; the words that cover the most come first. */
     private List<String> wordsStartingWith(String partial, String earlierTerms) {
         boolean firstWord = earlierTerms.isBlank();
         Set<T> items = firstWord ? vocabulary.all() : compiler.matches(earlierTerms);
@@ -129,6 +174,9 @@ public final class RuleCompletions<T> {
         uses.entrySet().stream()
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                 .forEach(entry -> words.add(entry.getKey()));
+        if (firstWord) {
+            groupsStartingWith(partial).stream().filter(group -> !compiler.isAlias(group)).forEach(group -> words.add("#" + group));
+        }
         return words;
     }
 

@@ -23,6 +23,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.network.chat.TextColor;
 import org.slf4j.Logger;
@@ -262,6 +264,12 @@ public final class TallyConfig {
         }
         LOGGER.warn("tally.json: {} is not a colour; using {}", color, fallback);
         return fallback;
+    }
+
+    /** The aliases the owner added or changed. The table that came with Tally is in every settings file, so being there says nothing. */
+    public Set<String> ownAliases() {
+        Map<String, List<String>> shipped = defaultAliases();
+        return aliases.keySet().stream().filter(alias -> !aliases.get(alias).equals(shipped.get(alias))).collect(Collectors.toSet());
     }
 
     public static TextColor color(String color) {
