@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Turns sign text into a {@link ChestRule}. The language is described in the README; in short, a line is one rule
@@ -28,6 +29,8 @@ public final class RuleCompiler<T> {
     /** The longest line the game accepts from a player. Commands can write longer ones, which count as not understood. */
     public static final int MAX_LINE_LENGTH = 384;
     private static final String DUMP = "#dump";
+    /** "-> Logs" points at the chest. */
+    private static final Pattern ARROW = Pattern.compile("-+>|<-+");
 
     private final ItemVocabulary<T> vocabulary;
     private final Map<String, List<String>> aliases;
@@ -91,6 +94,18 @@ public final class RuleCompiler<T> {
 
     public Set<String> aliasNames() {
         return aliases.keySet();
+    }
+
+    /** The entries of the alias table that stand for no item, by alias: misspelt ones, and ones that name another alias. */
+    public Map<String, List<String>> aliasRulesNotUnderstood() {
+        Map<String, List<String>> unknown = new LinkedHashMap<>();
+        aliases.forEach((alias, rules) -> {
+            List<String> withoutItems = rules.stream().filter(rule -> !rule.isBlank() && aliasRule(rule).isEmpty()).toList();
+            if (!withoutItems.isEmpty()) {
+                unknown.put(alias, withoutItems);
+            }
+        });
+        return unknown;
     }
 
     /** The rule for a chest whose signs together say {@code lines}. */
@@ -168,9 +183,9 @@ public final class RuleCompiler<T> {
         return new Part(exclusion ? compileExclusion(text.substring(1), true) : compileExpression(text, true), exclusion);
     }
 
-    /** Takes away a decorative frame such as {@code [Logs]} or {@code - Logs -}, which would read as an exclusion. */
+    /** Takes away an arrow or a frame such as {@code [Logs]} or {@code - Logs -}, which would read as an exclusion. */
     private static String stripBorder(String line) {
-        String text = line.strip();
+        String text = ARROW.matcher(line).replaceAll(" ").strip();
         while (text.length() > 2) {
             char first = text.charAt(0);
             char last = text.charAt(text.length() - 1);
@@ -256,10 +271,12 @@ public final class RuleCompiler<T> {
         return matched.stream().map(matches -> matches.without(leftOut)).filter(matches -> !matches.items().isEmpty()).toList();
     }
 
+    /** Unless they belong to the name of an item, such as "Heart of the Sea", or are all there is. */
     private void dropIgnoredWords(List<String> words, boolean otherTerms) {
         List<String> meaningful = new ArrayList<>(words);
-        meaningful.removeIf(word -> ignoredWords.contains(word) && vocabulary.withWord(word).isEmpty());
-        if (!meaningful.isEmpty() || otherTerms) {
+        meaningful.removeIf(ignoredWords::contains);
+        boolean dropping = meaningful.size() < words.size() && (!meaningful.isEmpty() || otherTerms);
+        if (dropping && itemNamed(words, withWords(words, false)) < 0) {
             words.retainAll(meaningful);
         }
     }
@@ -384,9 +401,15 @@ public final class RuleCompiler<T> {
             everything |= text.equals("*");
             boolean exclusion = isExclusionMark(text.charAt(0));
             BitSet target = exclusion ? excluded : items;
-            compileExpression(exclusion ? text.substring(1) : text, false).forEach(matches -> target.or(matches.items()));
+            aliasRule(text).forEach(matches -> target.or(matches.items()));
         }
         items.andNot(excluded);
         return items.isEmpty() ? null : new AliasItems(items, everything);
+    }
+
+    /** What one entry of an alias matches, whether it adds those items or leaves them out. */
+    private List<Matches> aliasRule(String rule) {
+        String text = rule.strip();
+        return compileExpression(isExclusionMark(text.charAt(0)) ? text.substring(1) : text, false);
     }
 }

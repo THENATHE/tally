@@ -335,6 +335,31 @@ class RuleCompilerTest {
     }
 
     @Test
+    void fillerWordsAreIgnoredThoughSomeItemsHaveThemInTheirName() {
+        assertEquals(accepted("Spruce"), accepted("The spruce"));
+        assertEquals(accepted("misc"), accepted("The misc"));
+        assertEquals(accepted("#planks"), accepted("the #planks"));
+        assertEquals(Tier.EXACT, tier("heart_of_the_sea", "Heart of the Sea"));
+        assertEquals(Tier.EXACT, tier("lily_of_the_valley", "All lily of the valley", "lily of the valley"));
+        assertEquals(Set.of("heart_of_the_sea", "lily_of_the_valley"), accepted("the"));
+    }
+
+    @Test
+    void anArrowIsNoExclusion() {
+        for (String line : List.of("-> Spruce Logs", "--> Spruce Logs", "Spruce Logs ->", "<- Spruce Logs", "[-> Spruce Logs]", "->Spruce Logs<-")) {
+            assertEquals(accepted("spruce logs"), accepted(line), line);
+        }
+        assertFalse(accepted("Spruce -logs").contains("spruce_log"));
+    }
+
+    @Test
+    void aliasEntriesThatMatchNothingAreNamed() {
+        RuleCompiler<String> compiler = new RuleCompiler<>(GameItems.VOCABULARY,
+                Map.of("snacks", List.of("cookie", "#c:fods", "food", "-blorp", "", "*"), "fine", List.of("=stone", "-leaves")), Set.of());
+        assertEquals(Map.of("snacks", List.of("#c:fods", "food", "-blorp")), compiler.aliasRulesNotUnderstood());
+    }
+
+    @Test
     void plainLabelsAreNoRule() {
         for (String label : List.of("", "   ", "Alex's chest", "Main hall", "KEEP OUT", "<3", "---", "!!!", "-", "#", "=", ",", "\"")) {
             assertFalse(rule(label).isRule(), label);
