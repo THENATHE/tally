@@ -9,7 +9,9 @@
     "entrypoints": {
         "fabric-gametest": [
             "com.thenathe.tally.gametest.SortingGameTests",
-            "com.thenathe.tally.gametest.SignGameTests"
+            "com.thenathe.tally.gametest.SignGameTests",
+            "com.thenathe.tally.gametest.MishapGameTests",
+            "com.thenathe.tally.gametest.PaceGameTests"
         ]
     },
     "depends": {

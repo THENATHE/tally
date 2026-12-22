@@ -33,6 +33,8 @@ class TallyConfigTest {
 
         assertEquals(12, read.searchRadius);
         assertEquals(4, read.reachHeight);
+        assertEquals(20, read.interactionTicks);
+        assertEquals(2.0, read.speedMultiplier);
         assertTrue(read.signColors);
         assertFalse(read.aliases.isEmpty());
     }
@@ -40,12 +42,14 @@ class TallyConfigTest {
     @Test
     void nonsenseIsBroughtBackInRange() {
         TallyConfig read = TallyConfig.fromJson("""
-                {"searchRadius": 5000, "reachHeight": -3, "carryAmount": -1, "barrels": "SOMETIMES",
+                {"searchRadius": 5000, "reachHeight": -3, "carryAmount": -1, "interactionTicks": 0, "speedMultiplier": 50, "barrels": "SOMETIMES",
                  "workingColor": "greenish", "ignoredWords": null, "aliases": {"food": null}}""");
 
         assertEquals(64, read.searchRadius);
         assertEquals(1, read.reachHeight);
         assertEquals(0, read.carryAmount);
+        assertEquals(10, read.interactionTicks);
+        assertEquals(4.0, read.speedMultiplier);
         assertEquals(TallyConfig.Barrels.SIGNED, read.barrels);
         assertEquals(new TallyConfig().workingColor, read.workingColor);
         assertTrue(read.ignoredWords.isEmpty());

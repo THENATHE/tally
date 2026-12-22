@@ -2,6 +2,7 @@ package com.thenathe.tally;
 
 import com.thenathe.tally.command.TallyCommand;
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.golem.GolemSpeed;
 import com.thenathe.tally.network.HelperNetworking;
 import com.thenathe.tally.rules.RuleBook;
 import com.thenathe.tally.storage.StorageIndex;
@@ -11,6 +12,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -64,6 +66,7 @@ public final class Tally implements ModInitializer {
         ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> index(level).chunkUnloaded(chunk.getPos()));
         ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((blockEntity, level) -> index(level).added(blockEntity));
         ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((blockEntity, level) -> index(level).removed(blockEntity));
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> GolemSpeed.apply(entity));
         ServerLevelEvents.UNLOAD.register((server, level) -> INDEXES.remove(level));
         ServerTickEvents.END_LEVEL_TICK.register(level -> index(level).tick());
 
@@ -83,6 +86,7 @@ public final class Tally implements ModInitializer {
     public static void rulesChanged(MinecraftServer server) {
         rules = null;
         INDEXES.values().forEach(StorageIndex::rulesChanged);
+        GolemSpeed.applyToAll(server);
         HelperNetworking.sendSettingsToAll(server);
     }
 }

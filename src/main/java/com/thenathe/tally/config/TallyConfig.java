@@ -50,6 +50,10 @@ public final class TallyConfig {
     public int reachHeight = 4;
     /** A source chest is left alone until nothing new has come in for this many ticks, unless a full load is waiting. */
     public int settleTicks = 40;
+    /** How long a golem spends at a chest. Sixty is vanilla, and where the animation ends. */
+    public int interactionTicks = 20;
+    /** How fast golems walk, times vanilla. */
+    public double speedMultiplier = 2.0;
     public Barrels barrels = Barrels.SIGNED;
 
     public boolean signRules = true;
@@ -148,6 +152,8 @@ public final class TallyConfig {
         carryAmount = Math.clamp(carryAmount, 0, 99);
         reachHeight = Math.clamp(reachHeight, 1, 8);
         settleTicks = Math.clamp(settleTicks, 0, 1200);
+        interactionTicks = Math.clamp(interactionTicks, 10, 60);
+        speedMultiplier = Double.isNaN(speedMultiplier) ? 1.0 : Math.clamp(speedMultiplier, 0.5, 4.0);
         barrels = barrels == null ? Barrels.SIGNED : barrels;
         TallyConfig defaults = new TallyConfig();
         workingColor = validColor(workingColor, defaults.workingColor);

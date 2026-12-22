@@ -8,11 +8,15 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -45,6 +49,7 @@ final class Yard {
     private final BlockPos corner;
     private final Set<BlockPos> containers = new LinkedHashSet<>();
     private final Set<BlockPos> openNow = new LinkedHashSet<>();
+    private final List<UUID> golems = new ArrayList<>();
     /** The block of every chest that opened, in order. */
     final List<BlockPos> openings = new ArrayList<>();
 
@@ -63,10 +68,11 @@ final class Yard {
         use(helper, config);
         Yard yard = new Yard(helper);
         previous = yard;
-        yard.keepTicking();
+        yard.loadChunks();
+        helper.onEachTick(yard::keepTicking);
         yard.clear();
         yard.build();
-        helper.onEachTick(yard::watchLids);
+        helper.onEachTick(() -> yard.watchLids(helper));
         return yard;
     }
 
@@ -76,16 +82,29 @@ final class Yard {
     }
 
     /**
-     * The yard is larger than the test's own plot, whose place is random. Without this a golem that crosses into
-     * the wrong chunk stands still until the test times out. The test runner lets go of the chunks itself.
+     * The yard is larger than the test's own plot, whose place is random, and a golem that crosses into a chunk that
+     * isn't ticking stands still. The test server runs through a thousand ticks in less time than new chunks take, so
+     * it waits for them here. Not forced chunks: the test runner lets go of all of those whenever any test ends.
      */
+    private void loadChunks() {
+        CompletableFuture<?> loaded = CompletableFuture.allOf(chunks()
+                .map(chunk -> level.getChunkSource().addTicketAndLoadWithRadius(TicketType.PORTAL, chunk, 3))
+                .toArray(CompletableFuture[]::new));
+        level.getServer().managedBlock(loaded::isDone);
+    }
+
+    /** A portal's ticket runs out by itself some time after the test. */
     private void keepTicking() {
-        ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(corner.offset(SIZE + 1, 0, SIZE + 1)))
-                .forEach(chunk -> level.setChunkForced(chunk.x(), chunk.z(), true));
+        chunks().forEach(chunk -> level.getChunkSource().addTicketWithRadius(TicketType.PORTAL, chunk, 3));
+    }
+
+    private Stream<ChunkPos> chunks() {
+        return ChunkPos.rangeClosed(ChunkPos.containing(corner), ChunkPos.containing(corner.offset(SIZE + 1, 0, SIZE + 1)));
     }
 
     private void clear() {
         level.getEntitiesOfClass(CopperGolem.class, inside().inflate(16)).forEach(Entity::discard);
+        golems.forEach(golem -> index().claims().release(golem));
         for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(SIZE + 1, HEIGHT, SIZE + 1))) {
             if (level.getBlockEntity(pos) instanceof Container container) {
                 container.clearContent();
@@ -112,10 +131,12 @@ final class Yard {
         return AABB.encapsulatingFullBlocks(corner, corner.offset(SIZE + 1, HEIGHT, SIZE + 1));
     }
 
-    private void watchLids() {
+    private void watchLids(GameTestHelper helper) {
         for (BlockPos pos : containers) {
             Container container = Storage.containerAt(level, pos);
-            boolean open = container != null && !container.getEntitiesWithContainerOpen().isEmpty();
+            int openedBy = container == null ? 0 : container.getEntitiesWithContainerOpen().size();
+            helper.assertTrue(openedBy <= 1, "two golems share a lid instead of taking turns");
+            boolean open = openedBy > 0;
             if (open && openNow.add(pos)) {
                 openings.add(pos);
             } else if (!open) {
@@ -181,6 +202,7 @@ final class Yard {
         BlockPos pos = at(x, 0, z);
         golem.snapTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, 0, 0);
         level.addFreshEntity(golem);
+        golems.add(golem.getUUID());
         return golem;
     }
 
