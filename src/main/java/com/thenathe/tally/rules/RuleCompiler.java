@@ -70,6 +70,7 @@ public final class RuleCompiler<T> {
         Map<T, Specificity> accepted = new LinkedHashMap<>();
         Set<T> excluded = new LinkedHashSet<>();
         List<LineStatus> statuses = new ArrayList<>();
+        boolean onlyExclusions = true;
         for (String line : lines) {
             List<Part<T>> parts = compileLine(line);
             statuses.add(status(parts));
@@ -77,11 +78,13 @@ public final class RuleCompiler<T> {
                 if (part.exclusion()) {
                     excluded.addAll(part.items().keySet());
                 } else {
+                    onlyExclusions = false;
                     part.items().forEach((item, specificity) -> accepted.merge(item, specificity, Specificity::better));
                 }
             }
         }
-        if (accepted.isEmpty() && !excluded.isEmpty()) {
+        // A misspelt line beside exclusions doesn't count as absent, or a typo would open the chest to everything.
+        if (onlyExclusions && !excluded.isEmpty()) {
             accepted.putAll(everything());
         }
         accepted.keySet().removeAll(excluded);

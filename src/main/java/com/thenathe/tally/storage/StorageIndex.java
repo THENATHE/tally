@@ -366,13 +366,15 @@ public final class StorageIndex {
         }
         List<String> lines = new ArrayList<>();
         for (SignEntry sign : signsOn(cell, other)) {
-            lines.addAll(sign.lines());
+            // A label on a sign of its own must not count as a line of the rule beside it.
+            if (Tally.rules().rule(sign.lines()).isRule()) {
+                lines.addAll(sign.lines());
+            }
         }
         if (lines.isEmpty()) {
             return null;
         }
-        ChestRule<Item> rule = Tally.rules().rule(lines);
-        return rule.isRule() ? rule : null;
+        return Tally.rules().rule(lines);
     }
 
     private Set<SignEntry> signsOn(StorageCell cell, StorageCell other) {
@@ -445,10 +447,13 @@ public final class StorageIndex {
 
     /** Signs and chests next to a chunk that just loaded may only now be known completely. */
     private void restyleSignsAlongBorder(ChunkPos pos) {
-        for (Direction direction : Direction.Plane.HORIZONTAL) {
-            ChunkEntries neighbour = chunks.get(ChunkPos.pack(pos.x() + direction.getStepX(), pos.z() + direction.getStepZ()));
-            if (neighbour != null) {
-                signsToRestyle.addAll(neighbour.signs.values());
+        // Diagonals too: a chest in a chunk's corner waits for this chunk, and its sign may be in the chunk beside it.
+        for (int x = pos.x() - 1; x <= pos.x() + 1; x++) {
+            for (int z = pos.z() - 1; z <= pos.z() + 1; z++) {
+                ChunkEntries neighbour = chunks.get(ChunkPos.pack(x, z));
+                if (neighbour != null) {
+                    signsToRestyle.addAll(neighbour.signs.values());
+                }
             }
         }
     }

@@ -98,6 +98,17 @@ public class SignGameTests {
         }
     }
 
+    @GameTest(environment = "tally:sign_label_beside")
+    public void aLabelBesideARuleSignIsLeftOut(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        BlockPos chest = yard.chest(5, 0, 5);
+        yard.sign(chest, Direction.EAST, "Ethan's chest");
+        yard.sign(chest, Direction.SOUTH, "-dirt");
+        helper.assertTrue(accepts(yard, chest, Items.STONE), "the label turned the exclusion into nothing");
+        helper.assertFalse(accepts(yard, chest, Items.DIRT), "dirt is accepted");
+        helper.succeed();
+    }
+
     @GameTest(environment = "tally:sign_places")
     public void everyKindOfSignCounts(GameTestHelper helper) {
         Yard yard = Yard.open(helper);

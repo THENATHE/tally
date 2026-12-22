@@ -84,7 +84,7 @@ final class ServerRules {
         return List.of();
     }
 
-    /** The lines of every other sign on the same chest. */
+    /** The lines of every other rule sign on the same chest. */
     static List<String> linesOfOtherSigns(SignBlockEntity edited, List<BlockPos> chest) {
         Level level = edited.getLevel();
         Set<BlockPos> looked = new LinkedHashSet<>();
@@ -95,7 +95,10 @@ final class ServerRules {
                 if (looked.add(beside) && !beside.equals(edited.getBlockPos())
                         && level.getBlockEntity(beside) instanceof SignBlockEntity sign
                         && SignAttachment.attachedTo(sign.getBlockState(), beside).contains(block)) {
-                    lines.addAll(SignTexts.plainLines(sign));
+                    List<String> own = SignTexts.plainLines(sign);
+                    if (rules().rule(own).isRule()) {
+                        lines.addAll(own);
+                    }
                 }
             }
         }

@@ -8,7 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.thenathe.tally.rules.Specificity.Tier;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 class RuleCompilerTest {
@@ -162,6 +165,28 @@ class RuleCompilerTest {
         assertTrue(rule.isRule());
         assertEquals(Tier.ANYTHING, rule.specificityOf("stone").tier());
         assertNull(rule.specificityOf("oak_leaves"));
+    }
+
+    @Test
+    void aMisspeltLineBesideExclusionsDoesNotTakeEverything() {
+        for (ChestRule<String> rule : List.of(rule("Spurce", "-leaves"), rule("Spurce, -leaves"), rule("-leaves", "Spruce blorp"))) {
+            assertTrue(rule.accepted().isEmpty(), rule.lines().toString());
+        }
+        assertEquals(accepted("-leaves"), accepted("-leaves", "", "-blorp"));
+    }
+
+    @Test
+    void anyTextCompilesTheSameWayTwice() {
+        String[] pieces = {"spruce", "Logs", "-", "!", "#", "#logs", "=", "\"", "*", ",", " ", ":", "minecraft:", "stone", "\u00e9\u00df", "\u6728", "\ud83d\ude00",
+                "\ud83d", "'", "[", "]", "food", "torches", "glass", "leaves", "\t", "\u0130", "all", "x".repeat(300)};
+        Random random = new Random(7);
+        for (int round = 0; round < 3000; round++) {
+            List<String> lines = Stream.generate(() -> Stream.generate(() -> pieces[random.nextInt(pieces.length)]).limit(random.nextInt(7))
+                    .collect(Collectors.joining())).limit(4).toList();
+            ChestRule<String> rule = COMPILER.compile(lines);
+            assertEquals(4, rule.statuses().size(), lines.toString());
+            assertEquals(rule.accepted(), COMPILER.compile(lines).accepted(), lines.toString());
+        }
     }
 
     @Test
