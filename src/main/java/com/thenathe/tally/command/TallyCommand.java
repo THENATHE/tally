@@ -93,9 +93,10 @@ public final class TallyCommand {
             source.sendFailure(Component.literal("There is no group or item tag called " + name + "."));
             return 0;
         }
-        Groups.Group group = Tally.rules().compiler().builtInGroup(name);
+        RuleCompiler<Item> rules = Tally.rules().compiler();
+        Groups.Group group = rules.builtInGroup(name);
         String about = group == null ? "" : group.about() + ". ";
-        source.sendSuccess(() -> Component.literal("#" + name + ": " + about + count(rule.accepted().size(), "item") + ": ")
+        source.sendSuccess(() -> Component.literal("#" + rules.fullTagName(name) + ": " + about + count(rule.accepted().size(), "item") + ": ")
                 .append(RuleSummary.describe(rule, GROUP_ITEMS_SHOWN)), false);
         return rule.accepted().size();
     }

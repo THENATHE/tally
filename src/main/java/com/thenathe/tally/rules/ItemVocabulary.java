@@ -98,8 +98,13 @@ public final class ItemVocabulary<T> {
     }
 
     /** The position of the item with this id, or -1. */
-    int byId(String namespace, String path) {
-        return positionsById.getOrDefault(namespace + ":" + path, -1);
+    int byId(String id) {
+        return positionsById.getOrDefault(id, -1);
+    }
+
+    /** Whether any item or item tag has an id that starts like this. */
+    public boolean hasNamespace(String namespace) {
+        return positionsById.keySet().stream().anyMatch(id -> id.startsWith(namespace + ":")) || tags.keySet().stream().anyMatch(id -> id.startsWith(namespace + ":"));
     }
 
     /** Items whose id or name has this word, plurals aside. */

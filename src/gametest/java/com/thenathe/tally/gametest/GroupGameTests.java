@@ -132,6 +132,24 @@ public class GroupGameTests {
         });
     }
 
+    @GameTest(environment = "tally:group_namespace", maxTicks = 5000)
+    public void aNamespaceNamesTheGamesOwnTagsAndItems(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        BlockPos source = yard.copperChest(6, 0, 10, new ItemStack(Items.SPRUCE_PLANKS, 20), new ItemStack(Items.OAK_PLANKS, 5),
+                new ItemStack(Items.STONE, 30), new ItemStack(Items.STONE_BRICKS, 6));
+        BlockPos planks = yard.chest(4, 0, 2);
+        BlockPos stone = yard.chest(8, 0, 2);
+        yard.sign(planks, "#m:planks", "-m:oak_planks");
+        yard.sign(stone, "minecraft:stone");
+        yard.golem(5, 6);
+        helper.succeedWhen(() -> {
+            helper.assertValueEqual(yard.count(planks, Items.SPRUCE_PLANKS), 20, "spruce planks in the plank chest");
+            helper.assertValueEqual(yard.count(stone, Items.STONE), 30, "stone in the stone chest");
+            helper.assertValueEqual(yard.count(source, Items.OAK_PLANKS), 5, "oak planks left alone");
+            helper.assertValueEqual(yard.count(source, Items.STONE_BRICKS), 6, "stone bricks left alone");
+        });
+    }
+
     @GameTest(environment = "tally:group_table")
     public void everyGroupHoldsSomethingAndTheOwnerCanChangeIt(GameTestHelper helper) {
         Yard.open(helper);
@@ -164,6 +182,9 @@ public class GroupGameTests {
             commands.performPrefixedCommand(operator, "tally groups iron_tools");
             answer = TestPlayers.chatLines(player);
             helper.assertTrue(answer.stream().anyMatch(line -> line.startsWith("#iron_tools: 6 items: Iron ")), "no name made of two in " + answer);
+            commands.performPrefixedCommand(operator, "tally groups m:copper");
+            answer = TestPlayers.chatLines(player);
+            helper.assertTrue(answer.stream().anyMatch(line -> line.startsWith("#minecraft:copper: 8 items: ")), "no tag by its short name in " + answer);
             commands.performPrefixedCommand(operator, "tally groups mud bricks");
             answer = TestPlayers.chatLines(player);
             helper.assertTrue(answer.contains("#mud bricks: everything made of mud bricks. 4 items: Mud Bricks, Mud Brick Slab, Mud Brick Wall, Mud Brick Stairs"),

@@ -34,6 +34,7 @@ public final class Tally implements ModInitializer {
     private static final Map<ServerLevel, StorageIndex> INDEXES = new IdentityHashMap<>();
     private static RuleBook rules;
     private static boolean toldAboutOtherBehavior;
+    private static boolean toldAboutShortNamespace;
 
     public static Identifier id(String path) {
         return Identifier.fromNamespaceAndPath(ID, path);
@@ -48,6 +49,10 @@ public final class Tally implements ModInitializer {
                     LOGGER.warn("tally.json: the alias \"{}\" has rules that match no item: {}", alias, unknown));
             rules.compiler().groupRulesNotUnderstood().forEach((group, unknown) ->
                     LOGGER.warn("The built-in group #{} has rules that match no item: {}", group, unknown));
+            if (!toldAboutShortNamespace && rules.compiler().vocabulary().hasNamespace("m")) {
+                LOGGER.info("A mod or data pack uses the namespace \"m\". On signs, m: means its items and tags first, and minecraft: where it has none of that name.");
+                toldAboutShortNamespace = true;
+            }
         }
         return rules;
     }

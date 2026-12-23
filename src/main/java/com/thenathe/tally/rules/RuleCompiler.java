@@ -25,6 +25,7 @@ import java.util.regex.Pattern;
  *   #spruce         a group, or an item tag
  *   #iron_tools     what two of them have in common
  *   =stone          only the item called exactly that; "stone" in quotes means the same
+ *   minecraft:stone the item with that id; m: is short for minecraft:, also in #m:planks
  *   spruce -leaves  a term left out of this line
  *   -leaves         a line left out of the whole chest
  *   *               everything
@@ -38,6 +39,9 @@ public final class RuleCompiler<T> {
     public static final int MAX_LINE_LENGTH = 384;
     private static final String DUMP = "#dump";
     private static final String GROUP_NAMESPACE = "tally:";
+    private static final String MINECRAFT = "minecraft:";
+    /** What players may write for "minecraft:", since a line of a sign has room for little more than that. */
+    static final String SHORT_MINECRAFT = "m:";
     /** The most words the name of a group or tag may have when it is written with spaces. */
     private static final int MAX_NAME_WORDS = 4;
     /** The most words of a name that is looked up in two halves. */
@@ -451,9 +455,21 @@ public final class RuleCompiler<T> {
         return words.isEmpty() ? List.of() : exactMatch(itemNamed(words, withWords(words, false)));
     }
 
-    private int positionById(String id) {
-        int colon = id.indexOf(':');
-        return colon < 0 ? -1 : vocabulary.byId(id.substring(0, colon).toLowerCase(Locale.ROOT), id.substring(colon + 1).toLowerCase(Locale.ROOT));
+    /** Of a mod that is really called "m", its own items come first. */
+    private int positionById(String written) {
+        String id = written.toLowerCase(Locale.ROOT);
+        int position = vocabulary.byId(id);
+        return position < 0 && id.startsWith(SHORT_MINECRAFT) ? vocabulary.byId(withLongNamespace(id)) : position;
+    }
+
+    private static String withLongNamespace(String id) {
+        return MINECRAFT + id.substring(SHORT_MINECRAFT.length());
+    }
+
+    /** The name of a tag with {@code m:} written out, unless a mod that is really called "m" has a tag of that name. */
+    public String fullTagName(String written) {
+        String id = written.toLowerCase(Locale.ROOT);
+        return id.startsWith(SHORT_MINECRAFT) && tagOrPlural(id).isEmpty() ? withLongNamespace(id) : id;
     }
 
     /**
@@ -501,7 +517,7 @@ public final class RuleCompiler<T> {
     /**
      * What a name such as "iron_tools" means that is no group or tag itself: the items the two halves of it share. Of the
      * places to cut, the one furthest to the right that leaves any items counts, so "dark_oak_stairs" is cut before
-     * "stairs". The first of these that finds something:
+     * "stairs". A name with a namespace is that of a tag and never cut. The first of these that finds something:
      * <ol>
      *   <li>both halves are groups or tags;</li>
      *   <li>the whole is the name of an item, as "oak_leaves" is, which aren't in the group of oak;</li>
@@ -620,6 +636,10 @@ public final class RuleCompiler<T> {
     }
 
     private BitSet tagItems(String id) {
+        return tagOrPlural(fullTagName(id));
+    }
+
+    private BitSet tagOrPlural(String id) {
         BitSet items = vocabulary.tagged(id);
         if (items.isEmpty()) {
             items = vocabulary.tagged(id + "s");

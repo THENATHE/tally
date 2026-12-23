@@ -53,7 +53,7 @@ final class SignHelper {
     private static final int ITEM_SIZE = 16;
     private static final int SUGGESTIONS = 8;
     private static final int NAMES_SHOWN = 4;
-    private static final int CHEAT_SHEET_LINES = 13;
+    private static final int CHEAT_SHEET_LINES = 14;
 
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFC8C8C8;

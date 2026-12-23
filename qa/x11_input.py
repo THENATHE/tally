@@ -9,6 +9,10 @@ import ctypes
 import sys
 import time
 
+# Keys whose name isn't the character on them, on an American keyboard.
+PLAIN = {" ": "space", "-": "minus"}
+WITH_SHIFT = {"_": "minus", "#": "3", ":": "semicolon"}
+
 display_name, *actions = sys.argv[1:]
 if int(display_name.lstrip(":")) < 120:
     raise SystemExit("not a test display")
@@ -42,9 +46,9 @@ def press(keysym):
     send(xtst.XTestFakeKeyEvent, keycode(keysym))
 
 
-def press_underscore():
+def press_with_shift(keysym):
     xtst.XTestFakeKeyEvent(display, keycode("Shift_L"), 1, 0)
-    press("minus")
+    press(keysym)
     xtst.XTestFakeKeyEvent(display, keycode("Shift_L"), 0, 0)
     x11.XFlush(display)
 
@@ -56,8 +60,8 @@ for action in actions:
         press(action[4:])
     elif action.startswith("type:"):
         for character in action[5:]:
-            if character == "_":
-                press_underscore()
+            if character in WITH_SHIFT:
+                press_with_shift(WITH_SHIFT[character])
             else:
-                press("space" if character == " " else character)
+                press(PLAIN.get(character, character))
     time.sleep(0.3)

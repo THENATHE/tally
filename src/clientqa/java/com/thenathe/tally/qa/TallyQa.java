@@ -256,6 +256,28 @@ public final class TallyQa implements FabricClientGameTest {
         qa.check("Tab completes the farm", typed().getFirst().equals("#iron_farm"), typed());
         qa.screenshot("16-helper-farm");
         press(InputConstants.KEY_ESCAPE);
+
+        qa.section("the short namespace");
+        placeSignedChest(qa::console);
+        openSign();
+        type("#m:pla");
+        qa.screenshot("17-helper-short-tag-suggestions");
+        press(InputConstants.KEY_TAB);
+        press(InputConstants.KEY_RETURN);
+        type("-m:oak_pl");
+        press(InputConstants.KEY_TAB);
+        press(InputConstants.KEY_RETURN);
+        type("minecraft:stone");
+        qa.check("Tab completes tags and items after m:", typed().subList(0, 3).equals(List.of("#m:planks", "-m:oak_planks", "minecraft:stone")), typed());
+        qa.screenshot("18-helper-short-namespace");
+        qa.overlay();
+        press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(15);
+        qa.check("lines with a namespace have the working colour", signLines(SIGN).subList(0, 3).stream()
+                .allMatch(line -> Integer.valueOf(WORKING_COLOR).equals(colorOf(line))), signLines(SIGN));
+        qa.check("the action bar names the items", QaMessages.takeOverlay().stream()
+                .anyMatch(line -> line.startsWith("Golems sort here: Stone, ") && line.contains("Planks") && !line.contains("m:")), "");
+        qa.screenshot("19-short-namespace-sign");
     }
 
     // ---- without Tally on the server --------------------------------------------------------------------------

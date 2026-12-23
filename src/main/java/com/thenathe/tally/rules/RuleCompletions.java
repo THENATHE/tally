@@ -188,6 +188,8 @@ public final class RuleCompletions<T> {
                 tags.add("#" + path);
             } else if (partial.contains(":") && id.startsWith(partial)) {
                 tags.add("#" + id);
+            } else if (id.startsWith("minecraft:") && (RuleCompiler.SHORT_MINECRAFT + path).startsWith(partial) && partial.contains(":")) {
+                tags.add("#" + RuleCompiler.SHORT_MINECRAFT + path);
             }
         }
         return tags.stream().sorted(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder())).toList();
@@ -200,6 +202,8 @@ public final class RuleCompletions<T> {
                 ids.add(entry.path());
             } else if ((entry.namespace() + ":" + entry.path()).startsWith(partial)) {
                 ids.add(entry.namespace() + ":" + entry.path());
+            } else if (entry.namespace().equals("minecraft") && partial.contains(":") && (RuleCompiler.SHORT_MINECRAFT + entry.path()).startsWith(partial)) {
+                ids.add(RuleCompiler.SHORT_MINECRAFT + entry.path());
             }
         }
         ids.sort(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
