@@ -14,7 +14,7 @@ import java.util.List;
  *   <li>an empty chest without a rule, as in vanilla.</li>
  * </ol>
  * Chests without room drop out, so items fall through to the next best chest when one is full. Between equals, a
- * chest that already holds the item wins, then the nearest.
+ * chest that already holds the item wins, then the nearest. Chests just as far away are told apart by the caller.
  */
 public final class DestinationRanking {
     private static final int EXACT_SIGN = 3;
@@ -26,13 +26,15 @@ public final class DestinationRanking {
     private DestinationRanking() {
     }
 
-    public static <S> List<DestinationOption<S>> rank(Collection<DestinationOption<S>> options) {
+    /** @param inEveryOtherWayEqual settles what is left, so that the same chests always give the same order */
+    public static <S> List<DestinationOption<S>> rank(Collection<DestinationOption<S>> options, Comparator<S> inEveryOtherWayEqual) {
         Comparator<DestinationOption<S>> worstFirst = Comparator.<DestinationOption<S>>comparingInt(DestinationRanking::group)
                 .thenComparing(DestinationOption::match, Comparator.nullsFirst(Comparator.naturalOrder()))
                 .thenComparing(DestinationOption::holdsItem);
         return options.stream()
                 .filter(option -> option.room() > 0 && group(option) != NOT_ALLOWED)
-                .sorted(worstFirst.reversed().thenComparingDouble(DestinationOption::distance))
+                .sorted(worstFirst.reversed().thenComparingDouble(DestinationOption::distance)
+                        .thenComparing(DestinationOption::storage, inEveryOtherWayEqual))
                 .toList();
     }
 

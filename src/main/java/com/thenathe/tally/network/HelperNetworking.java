@@ -7,7 +7,6 @@ import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.RuleCompiler;
 import com.thenathe.tally.storage.Storage;
 import com.thenathe.tally.storage.StorageIndex;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -162,8 +161,6 @@ public final class HelperNetworking {
     }
 
     private static List<String> writtenLines(List<String> lines) {
-        List<String> written = new ArrayList<>(lines);
-        written.removeIf(String::isBlank);
-        return written;
+        return RuleCompiler.statements(lines).stream().map(RuleCompiler.Statement::text).filter(text -> !text.isBlank()).toList();
     }
 }

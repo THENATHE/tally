@@ -23,12 +23,15 @@ import java.util.regex.Pattern;
  * <pre>
  *   spruce logs     words of the id or name, plurals and case don't matter
  *   #spruce         a group, or an item tag
+ *   #iron_tools     what two of them have in common
  *   =stone          only the item called exactly that; "stone" in quotes means the same
  *   spruce -leaves  a term left out of this line
  *   -leaves         a line left out of the whole chest
  *   *               everything
  *   #dump           everything, ranked just ahead of *
  * </pre>
+ * All lines of a chest are one statement: a new line means the same as a comma, unless the line above ends with an
+ * underscore. Then the two are read as one line.
  */
 public final class RuleCompiler<T> {
     /** The longest line the game accepts from a player. Commands can write longer ones, which count as not understood. */
@@ -37,6 +40,10 @@ public final class RuleCompiler<T> {
     private static final String GROUP_NAMESPACE = "tally:";
     /** The most words the name of a group or tag may have when it is written with spaces. */
     private static final int MAX_NAME_WORDS = 4;
+    /** The most words of a name that is looked up in two halves. */
+    private static final int MAX_PAIR_WORDS = 6;
+    /** A rule can go on in the next line of the same side of a sign, but not from the front to the back. */
+    private static final int LINES_PER_SIDE = 4;
     /** "-> Logs" points at the chest. */
     private static final Pattern ARROW = Pattern.compile("-+>|<-+");
 
@@ -60,6 +67,14 @@ public final class RuleCompiler<T> {
         static AliasItems ofTag(BitSet items) {
             return items.isEmpty() ? null : new AliasItems(items, false);
         }
+    }
+
+    /**
+     * Text that is read as one line, although it may be written on several.
+     *
+     * @param lines where on the sign it stands
+     */
+    public record Statement(String text, List<Integer> lines) {
     }
 
     /** What stands behind a {@code #name}, and the last of the terms its name took up. */
@@ -201,12 +216,14 @@ public final class RuleCompiler<T> {
         Set<Matches> asked = new LinkedHashSet<>();
         Map<String, Part> partsByText = new HashMap<>();
         BitSet excluded = new BitSet();
-        List<LineStatus> statuses = new ArrayList<>();
+        LineStatus[] statuses = new LineStatus[lines.size()];
         boolean onlyExclusions = true;
-        for (String line : lines) {
-            List<Part> parts = compileLine(line, partsByText);
-            statuses.add(status(parts));
+        boolean isRule = false;
+        for (Statement statement : statements(lines)) {
+            List<Part> parts = compileLine(statement.text(), partsByText);
+            statement.lines().forEach(line -> statuses[line] = status(parts));
             for (Part part : parts) {
+                isRule |= part.understood();
                 if (part.exclusion()) {
                     part.matches().forEach(matches -> excluded.or(matches.items()));
                 } else {
@@ -219,7 +236,37 @@ public final class RuleCompiler<T> {
         if (onlyExclusions && !excluded.isEmpty()) {
             asked.add(everything());
         }
-        return new ChestRule<>(bestMatches(asked, excluded), lines, statuses);
+        return new ChestRule<>(bestMatches(asked, excluded), isRule, lines, List.of(statuses));
+    }
+
+    /** The lines of one or more signs, with those put together that a trailing underscore joins. */
+    public static List<Statement> statements(List<String> lines) {
+        List<Statement> statements = new ArrayList<>();
+        for (int first = 0; first < lines.size(); first++) {
+            String text = lines.get(first);
+            List<Integer> joined = new ArrayList<>(List.of(first));
+            int next = first + 1;
+            while (endsUnfinished(text)) {
+                text = text.stripTrailing();
+                if (next == lines.size() || next % LINES_PER_SIDE == 0 || lines.get(next).isBlank()) {
+                    text = text.substring(0, text.length() - 1);
+                    break;
+                }
+                String continued = lines.get(next).strip();
+                boolean sameWord = Character.isLetterOrDigit(continued.charAt(0));
+                text = (sameWord ? text : text.substring(0, text.length() - 1) + " ") + continued;
+                joined.add(next++);
+            }
+            statements.add(new Statement(text, List.copyOf(joined)));
+            first = next - 1;
+        }
+        return statements;
+    }
+
+    /** "#light_blue_", but not a frame such as "_Logs_" or an underline. */
+    private static boolean endsUnfinished(String line) {
+        String text = line.strip();
+        return text.length() > 1 && text.endsWith("_") && !text.startsWith("_") && Character.isLetterOrDigit(text.charAt(text.length() - 2));
     }
 
     /** Each item with the most specific of the matches it is in. */
@@ -237,11 +284,18 @@ public final class RuleCompiler<T> {
         return accepted;
     }
 
-    /** What one line matches on its own, before any other line's exclusions. For previews. */
+    /** What one line asks for on its own or, if there is nothing but exclusions in it, what it leaves out. For previews. */
     public Set<T> matches(String line) {
-        BitSet items = new BitSet();
-        compileLine(line, new HashMap<>()).forEach(part -> part.matches().forEach(matches -> items.or(matches.items())));
-        return vocabulary.itemsAt(items);
+        BitSet asked = new BitSet();
+        BitSet excluded = new BitSet();
+        for (Part part : compileLine(line, new HashMap<>())) {
+            part.matches().forEach(matches -> (part.exclusion() ? excluded : asked).or(matches.items()));
+        }
+        if (asked.isEmpty()) {
+            return vocabulary.itemsAt(excluded);
+        }
+        asked.andNot(excluded);
+        return vocabulary.itemsAt(asked);
     }
 
     private static LineStatus status(List<Part> parts) {
@@ -324,7 +378,7 @@ public final class RuleCompiler<T> {
                 continue;
             }
             if (body.startsWith("#") && !body.equalsIgnoreCase(DUMP)) {
-                HashName name = hashName(terms, index, body.substring(1), aliasesAllowed);
+                HashName name = hashName(terms, index, body.substring(1), exclusion, aliasesAllowed);
                 if (name == null) {
                     return List.of();
                 }
@@ -404,9 +458,11 @@ public final class RuleCompiler<T> {
 
     /**
      * The group or tag whose name starts at a term. Names of several words may be written with spaces, so the longest
-     * name comes first: "#dark oak stairs" is the group "dark oak" and the word "stairs". Null if there is no such name.
+     * name comes first: "#dark oak stairs" is the group "dark oak" and the word "stairs". When no such words exist among
+     * its items, as in "#iron weapons", they may be the name of another group; not after a minus within a rule, where
+     * words belong to the rule. Null if there is no such name.
      */
-    private HashName hashName(String[] terms, int first, String firstWord, boolean onSign) {
+    private HashName hashName(String[] terms, int first, String firstWord, boolean exclusion, boolean onSign) {
         List<String> names = new ArrayList<>(List.of(firstWord.toLowerCase(Locale.ROOT)));
         for (int next = first + 1; next < terms.length && names.size() < MAX_NAME_WORDS && isPlainWord(terms[next]); next++) {
             names.add(names.getLast() + "_" + terms[next].toLowerCase(Locale.ROOT));
@@ -414,10 +470,92 @@ public final class RuleCompiler<T> {
         for (int words = names.size(); words > 0; words--) {
             AliasItems named = named(names.get(words - 1), onSign);
             if (named != null) {
-                return new HashName(named, first + words - 1);
+                HashName withNext = exclusion ? null : withNextName(named, names, words, first, onSign);
+                return withNext != null ? withNext : new HashName(named, first + words - 1);
+            }
+        }
+        for (int words = names.size(); words > 0; words--) {
+            BitSet common = pair(names.get(words - 1), onSign);
+            if (common != null) {
+                return new HashName(new AliasItems(common, false), first + words - 1);
             }
         }
         return null;
+    }
+
+    /** "#iron weapons": no item of iron has that word, but it is a group. Null if words are all that is meant. */
+    private HashName withNextName(AliasItems named, List<String> names, int used, int first, boolean onSign) {
+        String usedName = names.get(used - 1);
+        if (named.items().intersects(withWords(Words.split(names.getLast().substring(usedName.length())), onSign))) {
+            return null;
+        }
+        for (int words = names.size(); words > used; words--) {
+            BitSet common = common(named.items(), half(Words.split(names.get(words - 1).substring(usedName.length())), onSign));
+            if (common != null) {
+                return new HashName(new AliasItems(common, false), first + words - 1);
+            }
+        }
+        return null;
+    }
+
+    /**
+     * What a name such as "iron_tools" means that is no group or tag itself: the items the two halves of it share. Of the
+     * places to cut, the one furthest to the right that leaves any items counts, so "dark_oak_stairs" is cut before
+     * "stairs". The first of these that finds something:
+     * <ol>
+     *   <li>both halves are groups or tags;</li>
+     *   <li>the whole is the name of an item, as "oak_leaves" is, which aren't in the group of oak;</li>
+     *   <li>one half is a group or tag and the other is words of the items, as in "wooden_tools".</li>
+     * </ol>
+     */
+    private BitSet pair(String name, boolean onSign) {
+        List<String> words = Words.split(name);
+        if (name.contains(":") || words.size() < 2 || words.size() > MAX_PAIR_WORDS) {
+            return null;
+        }
+        List<BitSet> starts = new ArrayList<>();
+        List<BitSet> ends = new ArrayList<>();
+        for (int cut = 1; cut < words.size(); cut++) {
+            starts.add(half(words.subList(0, cut), onSign));
+            ends.add(half(words.subList(cut, words.size()), onSign));
+        }
+        for (int cut = starts.size(); cut > 0; cut--) {
+            BitSet common = common(starts.get(cut - 1), ends.get(cut - 1));
+            if (common != null) {
+                return common;
+            }
+        }
+        int item = itemNamed(words, withWords(words, false));
+        if (item >= 0) {
+            return Matches.exactly(item).items();
+        }
+        for (int cut = starts.size(); cut > 0; cut--) {
+            BitSet common = common(starts.get(cut - 1), withWords(words.subList(cut, words.size()), false));
+            common = common != null ? common : common(withWords(words.subList(0, cut), false), ends.get(cut - 1));
+            if (common != null) {
+                return common;
+            }
+        }
+        return null;
+    }
+
+    private BitSet half(List<String> words, boolean onSign) {
+        AliasItems named = named(String.join("_", words), onSign);
+        return named == null || named.everything() ? null : named.items();
+    }
+
+    private static BitSet common(BitSet first, BitSet second) {
+        if (first == null || second == null || !first.intersects(second)) {
+            return null;
+        }
+        BitSet common = (BitSet) first.clone();
+        common.and(second);
+        return common;
+    }
+
+    /** Whether {@code #name} is a group or tag by itself, not made of two. */
+    boolean isName(String name) {
+        return half(Words.split(name), true) != null;
     }
 
     private static boolean isPlainWord(String term) {

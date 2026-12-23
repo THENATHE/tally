@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.thenathe.tally.rules.Specificity;
 import com.thenathe.tally.rules.Specificity.Tier;
+import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
@@ -18,7 +19,7 @@ class DestinationRankingTest {
 
     @SafeVarargs
     private static List<String> order(DestinationOption<String>... options) {
-        return DestinationRanking.rank(List.of(options)).stream().map(DestinationOption::storage).toList();
+        return DestinationRanking.rank(List.of(options), Comparator.naturalOrder()).stream().map(DestinationOption::storage).toList();
     }
 
     @Test
@@ -82,5 +83,16 @@ class DestinationRankingTest {
                 signed("near", Tier.MATCHING, 20, false, 64, 5),
                 signed("has it", Tier.MATCHING, 20, true, 64, 90)));
         assertEquals(List.of("near", "far"), order(unsigned("far", true, false, 64, 9), unsigned("near", true, false, 1, 4)));
+    }
+
+    /** Two chests on either side of the copper chest, whichever way round the index happens to list them. */
+    @Test
+    void equalChestsAlwaysComeInTheSameOrder() {
+        DestinationOption<String> left = signed("left", Tier.MATCHING, 18, false, 64, 9);
+        DestinationOption<String> right = signed("right", Tier.MATCHING, 18, false, 64, 9);
+        assertEquals(List.of("left", "right"), order(left, right));
+        assertEquals(List.of("left", "right"), order(right, left));
+        assertEquals(List.of("right", "left"), order(left, signed("right", Tier.MATCHING, 18, true, 64, 400)), "holding the item comes first");
+        assertEquals(List.of("right", "left"), order(left, signed("right", Tier.MATCHING, 17, false, 64, 400)), "and a narrower rule before that");
     }
 }

@@ -158,7 +158,7 @@ final class HaulPlanner {
             }
             options.add(new DestinationOption<>(storage, signed, match, holds, empty, room(storage, stack, maxStackSize), distance(storage, from)));
         }
-        return DestinationRanking.rank(options);
+        return DestinationRanking.rank(options, Comparator.comparing(Storage::pos));
     }
 
     /** Not known to be out of reach, and nothing holds the lid down. */

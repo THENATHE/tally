@@ -3,6 +3,7 @@ package com.thenathe.tally.rules;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,6 +13,12 @@ import java.util.Set;
 
 /** Suggests how a half-typed sign line could go on. */
 public final class RuleCompletions<T> {
+    /** What players sort by besides a material or colour, offered after its name: "#iron_tools". Other groups need a letter typed. */
+    private static final List<String> KINDS = List.of("tools", "weapons", "armor", "blocks", "ingots", "nuggets", "logs", "planks", "stairs",
+            "slabs", "walls", "fences", "fence_gates", "doors", "trapdoors", "buttons", "pressure_plates", "signs", "hanging_signs", "shelves",
+            "boats", "bricks", "wool", "carpets", "beds", "banners", "candles", "concrete", "concrete_powders", "terracotta", "glass", "panes",
+            "shulker_boxes", "bundles", "dyes", "ores");
+
     /**
      * @param line    the whole line once the suggestion is taken
      * @param matches how many items the line then matches
@@ -53,8 +60,10 @@ public final class RuleCompletions<T> {
             addCompletion(completions, before, "#Dump", line);
         }
         addGroups(completions, before, rule, limit);
+        addPairs(completions, before, earlierTerms + mark, partial, limit);
         if (partial.startsWith("#")) {
             endings.addAll(tagsStartingWith(partial.substring(1)));
+            endings.addAll(groupsWithWord(partial.substring(1)));
         } else if (partial.contains("_") || partial.contains(":")) {
             endings.addAll(idsStartingWith(partial));
         } else {
@@ -104,13 +113,47 @@ public final class RuleCompletions<T> {
         String typed = rule.substring(hash + 1);
         String partial = typed.toLowerCase(Locale.ROOT).replace('_', ' ');
         for (String name : groupsStartingWith(partial)) {
-            String ending = name.equals(partial) ? typed : name;
+            String ending = name.equals(partial) ? typed : typed.contains(" ") ? name : name.replace(' ', '_');
             String completed = rule.substring(0, hash + 1) + ending;
             int matches = compiler.matches(completed).size();
             if (matches > 0 && completions.size() < limit) {
                 completions.putIfAbsent(before + completed, new Completion(before + completed, matches, aboutOnly("#" + name)));
             }
         }
+    }
+
+    /** Names made of two, once the first is written out: the ones players are likely to want, then any group that starts as typed. */
+    private void addPairs(Map<String, Completion> completions, String before, String earlier, String partial, int limit) {
+        if (!partial.startsWith("#") || partial.contains(":")) {
+            return;
+        }
+        String typed = partial.substring(1);
+        int end = typed.endsWith("_") ? typed.length() - 1 : typed.length();
+        for (int cut = end; cut > 0 && completions.size() < limit; cut = typed.lastIndexOf('_', cut - 1)) {
+            String first = typed.substring(0, cut);
+            String second = cut == typed.length() ? "" : typed.substring(cut + 1);
+            if (!compiler.isName(first) || first.endsWith("_farm")) {
+                continue;
+            }
+            int whole = compiler.matches("#" + first).size();
+            Set<Set<T>> offered = new HashSet<>();
+            completions.values().forEach(completion -> offered.add(compiler.matches(completion.line().substring(before.length()))));
+            for (String kind : kindsStartingWith(second)) {
+                String rule = earlier + "#" + first + "_" + kind;
+                Set<T> items = compiler.matches("#" + first + "_" + kind);
+                if (!items.isEmpty() && items.size() < whole && offered.add(items) && completions.size() < limit) {
+                    completions.putIfAbsent(before + rule, new Completion(before + rule, compiler.matches(rule).size(), ""));
+                }
+            }
+        }
+    }
+
+    private List<String> kindsStartingWith(String partial) {
+        Set<String> kinds = new LinkedHashSet<>(KINDS);
+        if (!partial.isEmpty()) {
+            compiler.groupNames().values().forEach(names -> names.forEach(name -> kinds.add(name.replace(' ', '_'))));
+        }
+        return kinds.stream().filter(kind -> kind.startsWith(partial) && !kind.endsWith("_farm")).toList();
     }
 
     /** Each group once, by the first of its names that fits; the shortest first. */
@@ -125,6 +168,14 @@ public final class RuleCompletions<T> {
                 .sorted(Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder())).toList();
     }
 
+    /** "#farm" finds all farms, "#blocks" the blocks of copper. */
+    private List<String> groupsWithWord(String partial) {
+        return partial.isEmpty() ? List.of() : compiler.groupNames().values().stream().flatMap(List::stream)
+                .filter(name -> name.contains(" " + partial))
+                .map(name -> "#" + name.replace(' ', '_'))
+                .toList();
+    }
+
     private List<String> tagsStartingWith(String partial) {
         Set<String> tags = new LinkedHashSet<>();
         for (String id : vocabulary.tagIds()) {
@@ -132,7 +183,8 @@ public final class RuleCompletions<T> {
             if (id.startsWith("tally:")) {
                 continue;
             }
-            if (path.startsWith(partial)) {
+            // Without its namespace such a name is the group, which is suggested already.
+            if (path.startsWith(partial) && compiler.builtInGroup(path) == null) {
                 tags.add("#" + path);
             } else if (partial.contains(":") && id.startsWith(partial)) {
                 tags.add("#" + id);
@@ -175,7 +227,7 @@ public final class RuleCompletions<T> {
                 .sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
                 .forEach(entry -> words.add(entry.getKey()));
         if (firstWord) {
-            groupsStartingWith(partial).stream().filter(group -> !compiler.isAlias(group)).forEach(group -> words.add("#" + group));
+            groupsStartingWith(partial).stream().filter(group -> !compiler.isAlias(group)).forEach(group -> words.add("#" + group.replace(' ', '_')));
         }
         return words;
     }

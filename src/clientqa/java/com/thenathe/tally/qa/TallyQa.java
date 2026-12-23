@@ -223,6 +223,39 @@ public final class TallyQa implements FabricClientGameTest {
                 signLines(SIGN));
         qa.check("the action bar names items", QaMessages.takeOverlay().stream().anyMatch(line -> line.startsWith("Golems sort here:") && line.contains("Spruce")), "");
         qa.screenshot("12-group-sign");
+
+        qa.section("one rule over several lines");
+        placeSignedChest(qa::console);
+        openSign();
+        type("#iron");
+        qa.screenshot("13-helper-metal-suggestions");
+        press(InputConstants.KEY_RETURN);
+        type("-#arm");
+        press(InputConstants.KEY_TAB);
+        press(InputConstants.KEY_RETURN);
+        type("#light_blue_");
+        press(InputConstants.KEY_RETURN);
+        type("woo");
+        press(InputConstants.KEY_TAB);
+        qa.check("suggestions follow a rule to the next line", typed().equals(List.of("#iron", "-#armor", "#light_blue_", "wool")), typed());
+        qa.screenshot("14-helper-joined-lines");
+        qa.overlay();
+        press(InputConstants.KEY_ESCAPE);
+        context.waitTicks(15);
+        qa.check("all four lines have the working colour", signLines(SIGN).stream().allMatch(line -> Integer.valueOf(WORKING_COLOR).equals(colorOf(line))),
+                signLines(SIGN));
+        qa.check("the action bar counts what is left of iron, and one wool", QaMessages.takeOverlay().stream()
+                .anyMatch(line -> line.startsWith("Golems sort here: Light Blue Wool, Iron ") && line.endsWith("+15 more")), "");
+        qa.screenshot("15-joined-sign");
+
+        qa.section("a farm");
+        placeSignedChest(qa::console);
+        openSign();
+        type("#iron_f");
+        press(InputConstants.KEY_TAB);
+        qa.check("Tab completes the farm", typed().getFirst().equals("#iron_farm"), typed());
+        qa.screenshot("16-helper-farm");
+        press(InputConstants.KEY_ESCAPE);
     }
 
     // ---- without Tally on the server --------------------------------------------------------------------------

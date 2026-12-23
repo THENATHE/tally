@@ -15,6 +15,7 @@ import com.thenathe.tally.storage.StorageIndex;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
@@ -36,6 +37,7 @@ public final class TallyCommand {
     private static final double LOOK_DISTANCE = 8.0;
     private static final int NAMES_SHOWN = 12;
     private static final int GROUP_ITEMS_SHOWN = 40;
+    private static final String FARM = " farm";
 
     private TallyCommand() {
     }
@@ -55,12 +57,12 @@ public final class TallyCommand {
         RuleCompiler<Item> rules = Tally.rules().compiler();
         List<String> names = new ArrayList<>(rules.ownGroupNames());
         rules.groupNames().values().forEach(names::addAll);
-        return names;
+        return names.stream().map(TallyCommand::written).toList();
     }
 
     private static int groups(CommandSourceStack source) {
         RuleCompiler<Item> rules = Tally.rules().compiler();
-        MutableComponent text = Component.literal("Groups for signs, written with a #. /tally groups <name> shows what is in one.");
+        MutableComponent text = Component.literal("Groups for signs, written with a #. Two make a new one: #iron_tools. /tally groups <name> shows what is in one.");
         rules.groupNames().forEach((heading, names) -> appendNames(text, heading, names));
         if (!rules.ownGroupNames().isEmpty()) {
             appendNames(text, "This server's own", rules.ownGroupNames());
@@ -70,7 +72,18 @@ public final class TallyCommand {
     }
 
     private static void appendNames(MutableComponent text, String heading, Collection<String> names) {
-        text.append(Component.literal("\n" + heading + ": ").withStyle(ChatFormatting.GOLD)).append(String.join(", ", names));
+        if (names.stream().allMatch(name -> name.endsWith(FARM))) {
+            // Eighty times the same word would only hide the names.
+            appendNames(text, heading + ", such as #" + written(names.iterator().next()), names.stream().map(name -> name.replace(FARM, "")).toList());
+            return;
+        }
+        text.append(Component.literal("\n" + heading + ": ").withStyle(ChatFormatting.GOLD))
+                .append(names.stream().map(TallyCommand::written).collect(Collectors.joining(", ")));
+    }
+
+    /** Spaces work as well, but underscores show where one name ends and the next begins. */
+    private static String written(String group) {
+        return group.replace(' ', '_');
     }
 
     private static int group(CommandSourceStack source, String written) {

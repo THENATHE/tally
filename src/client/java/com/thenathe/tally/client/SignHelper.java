@@ -4,14 +4,18 @@ import com.thenathe.tally.client.mixin.AbstractSignEditScreenAccessor;
 import com.thenathe.tally.network.HelperNetworking;
 import com.thenathe.tally.rules.ChestRule;
 import com.thenathe.tally.rules.LineStatus;
+import com.thenathe.tally.rules.RuleCompiler;
 import com.thenathe.tally.rules.RuleCompletions;
 import com.thenathe.tally.rules.Specificity;
 import com.thenathe.tally.sign.RuleSummary;
 import com.thenathe.tally.storage.SignTexts;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
@@ -49,7 +53,7 @@ final class SignHelper {
     private static final int ITEM_SIZE = 16;
     private static final int SUGGESTIONS = 8;
     private static final int NAMES_SHOWN = 4;
-    private static final int CHEAT_SHEET_LINES = 12;
+    private static final int CHEAT_SHEET_LINES = 13;
 
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFC8C8C8;
@@ -62,7 +66,9 @@ final class SignHelper {
     private static SignHelper active;
 
     /**
-     * @param items     what the line matches; empty for a dump, which depends on every other sign
+     * @param text      one line, or several that are read as one
+     * @param items     what the line brings to the chest, without what other lines leave out, or what it leaves out itself;
+     *                  empty for a dump, which depends on every other sign
      * @param leavesOut whether the line keeps its items out of the chest
      */
     private record LinePreview(String text, LineStatus status, List<Item> items, boolean leavesOut, boolean dump) {
@@ -164,27 +170,68 @@ final class SignHelper {
         previewedText = text;
         previewedLine = focused;
 
-        previews = new ArrayList<>();
-        for (String line : text) {
-            if (!line.isBlank()) {
-                ChestRule<Item> alone = ServerRules.rules().rule(List.of(line));
-                List<Item> items = alone.isDump() ? List.of() : List.copyOf(ServerRules.rules().compiler().matches(line));
-                boolean leavesOut = !items.isEmpty() && items.stream().allMatch(item -> alone.specificityOf(item) == null);
-                previews.add(new LinePreview(line, alone.statuses().getFirst(), items, leavesOut, alone.isDump()));
-            }
-        }
-        describeChest(ServerRules.rules().rule(allLinesOnChest(text)));
+        List<String> chestLines = allLinesOnChest(text);
+        ChestRule<Item> chestRule = ServerRules.rules().rule(chestLines);
+        Set<Item> asked = itemsAskedFor(chestLines);
+        previews = RuleCompiler.statements(text).stream()
+                .map(RuleCompiler.Statement::text)
+                .filter(line -> !line.isBlank())
+                .map(line -> preview(line, chestRule, asked))
+                .toList();
+        describeChest(chestRule);
         suggestions = suggestionsFor(focused);
     }
 
-    /** This side as it is being typed, the sign's other side, and every other sign on the chest. */
+    private static LinePreview preview(String line, ChestRule<Item> chestRule, Set<Item> asked) {
+        ChestRule<Item> alone = ServerRules.rules().rule(List.of(line));
+        LineStatus status = alone.statuses().getFirst();
+        if (alone.isDump()) {
+            return new LinePreview(line, status, List.of(), false, true);
+        }
+        List<Item> items = new ArrayList<>(ServerRules.rules().compiler().matches(line));
+        boolean leavesOut = leavesOut(line);
+        if (leavesOut && !asked.isEmpty()) {
+            items.retainAll(asked);
+        } else if (!leavesOut) {
+            items.removeIf(item -> chestRule.specificityOf(item) == null);
+        }
+        return new LinePreview(line, status, items, leavesOut, false);
+    }
+
+    /** What the lines would bring to the chest if none of them left anything out. */
+    private static Set<Item> itemsAskedFor(List<String> lines) {
+        Set<Item> asked = new HashSet<>();
+        for (RuleCompiler.Statement statement : RuleCompiler.statements(lines)) {
+            if (!statement.text().isBlank() && !leavesOut(statement.text())) {
+                asked.addAll(ServerRules.rules().compiler().matches(statement.text()));
+            }
+        }
+        return asked;
+    }
+
+    /** Whether there are only exclusions in a line. */
+    private static boolean leavesOut(String line) {
+        ChestRule<Item> alone = ServerRules.rules().rule(List.of(line));
+        return ServerRules.rules().compiler().matches(line).stream().anyMatch(item -> alone.specificityOf(item) == null);
+    }
+
+    /** Both sides of this sign, one of them as it is being typed, and every other sign on the chest. */
     private List<String> allLinesOnChest(List<String> typed) {
-        List<String> all = new ArrayList<>(typed);
-        List<String> stored = SignTexts.plainLines(sign);
-        int otherSide = side == SignTextSlot.FRONT ? SignText.LINES : 0;
-        all.addAll(stored.subList(otherSide, otherSide + SignText.LINES));
+        List<String> all = new ArrayList<>(SignTexts.plainLines(sign));
+        int firstTyped = side == SignTextSlot.FRONT ? 0 : SignText.LINES;
+        for (int line = 0; line < SignText.LINES; line++) {
+            all.set(firstTyped + line, typed.get(line));
+        }
         all.addAll(ServerRules.linesOfOtherSigns(sign, chest));
         return all;
+    }
+
+    /** What stands before a line that goes on with the rule of the line above, as it would read in one line; otherwise empty. */
+    private String unfinishedAbove(EditBox line) {
+        List<String> upToHere = lines.subList(0, lines.indexOf(line)).stream().map(EditBox::getValue).collect(Collectors.toList());
+        upToHere.add("x");
+        RuleCompiler.Statement last = RuleCompiler.statements(upToHere).getLast();
+        return last.lines().size() == 1 ? "" : last.text().substring(0, last.text().length() - 1);
     }
 
     private void describeChest(ChestRule<Item> rule) {
@@ -227,8 +274,12 @@ final class SignHelper {
         }
         List<SuggestionRow> rows = new ArrayList<>();
         int top = panelTop() + LINE_HEIGHT + 3;
-        for (RuleCompletions.Completion completion : ServerRules.completions().complete(line.getValue(), SUGGESTIONS)) {
-            rows.add(new SuggestionRow(completion, font.width(completion.line()) <= sign.getMaxTextLineWidth(), 0));
+        String above = unfinishedAbove(line);
+        for (RuleCompletions.Completion completion : ServerRules.completions().complete(above + line.getValue(), SUGGESTIONS)) {
+            if (completion.line().startsWith(above)) {
+                String own = completion.line().substring(above.length());
+                rows.add(new SuggestionRow(new RuleCompletions.Completion(own, completion.matches(), completion.about()), font.width(own) <= sign.getMaxTextLineWidth(), 0));
+            }
         }
         // What the sign has room for comes first, so Tab always takes something that works.
         rows.sort(Comparator.comparing(row -> !row.fits()));

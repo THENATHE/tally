@@ -51,6 +51,10 @@ class GroupsTest {
         return GameItems.WITH_REAL_TAGS.all().stream().filter(id -> id.replace("mod:", "").matches(pattern)).collect(Collectors.toCollection(TreeSet::new));
     }
 
+    private static List<String> lines(List<RuleCompletions.Completion> completions) {
+        return completions.stream().map(RuleCompletions.Completion::line).toList();
+    }
+
     private static List<String> allNames() {
         List<String> names = new ArrayList<>();
         Groups.builtIn(Set.of()).byName().forEach((name, group) -> {
@@ -127,6 +131,11 @@ class GroupsTest {
         for (String tag : GameItems.WITH_REAL_TAGS.tagIds()) {
             String name = "#" + tag.substring(tag.indexOf(':') + 1);
             assertTrue(accepted(name).containsAll(accepted(onlyTags, name)), name);
+            for (String singular : Words.forms(name)) {
+                Set<String> before = accepted(onlyTags, singular);
+                // The two that changed their meaning with the groups: made of it, instead of every kind of it.
+                assertTrue(accepted(singular).containsAll(before) || Set.of("#stone", "#cobblestone").contains(singular), singular);
+            }
         }
         for (String same : List.of("#planks", "#logs", "#stairs", "#slabs", "#wool", "#tools", "#rails", "#seeds", "#spruce_logs", "#meat", "#c:foods/berry")) {
             assertEquals(accepted(onlyTags, same), accepted(same), same);
@@ -161,6 +170,7 @@ class GroupsTest {
         assertEquals(Set.of("dark_oak_stairs"), accepted("#dark oak stairs"));
         assertEquals(Set.of("dark_oak_door", "dark_oak_trapdoor"), accepted("#dark oak door", "#trapdoors #dark oak"));
         assertEquals(Set.of("red_wool", "red_wool_slab", "red_wool_stairs"), accepted("#red wool"));
+        assertEquals(Set.of("iron_sword", "iron_spear"), accepted("#iron weapons"));
         assertEquals(accepted("#red sandstone"), accepted("#red_sandstone"));
         assertEquals(LineStatus.NOT_UNDERSTOOD, COMPILER.compile(List.of("#spruce blorp")).statuses().getFirst());
     }
@@ -255,11 +265,18 @@ class GroupsTest {
         assertEquals("#spruce", completions.complete("#spr", 8).getFirst().line());
         assertEquals("everything made of spruce wood", completions.complete("#spr", 8).getFirst().about());
         List<String> complete = completions.complete("#spruce", 8).stream().map(RuleCompletions.Completion::line).toList();
-        assertEquals(List.of("#spruce", "#spruce_logs"), complete.subList(0, 2));
+        assertEquals(List.of("#spruce", "#spruce_farm", "#spruce_logs", "#spruce_planks"), complete.subList(0, 4));
         assertEquals("#dark oak", completions.complete("#dark o", 8).getFirst().line());
-        assertEquals("#dark oak", completions.complete("#dar", 8).getFirst().line());
+        assertTrue(completions.complete("#iron_farm", 8).stream().noneMatch(completion -> completion.line().startsWith("#iron_farm_")));
+        assertEquals("#dark_oak", completions.complete("#dar", 8).getFirst().line());
         assertEquals("#spruce stairs", completions.complete("#spruce stai", 8).getFirst().line());
         assertEquals("sand, -#red sandstone", completions.complete("sand, -#red s", 8).getFirst().line());
+        assertEquals(List.of("#iron", "#iron_ore", "#iron_farm", "#iron_blocks", "#iron_tools", "#iron_weapons", "#iron_armor", "#iron_ingots"),
+                lines(completions.complete("#iron", 8)));
+        assertEquals(List.of("#iron_armor", "iron axe"), lines(completions.complete("#iron_a", 8)));
+        assertEquals("#iron -#iron_tools", completions.complete("#iron -#iron_t", 8).getFirst().line());
+        assertEquals("#light_blue_wool", completions.complete("#light_blue_w", 8).getFirst().line());
+        assertTrue(lines(completions.complete("#farm", 40)).containsAll(List.of("#farming", "#iron_farm", "#wither_skeleton_farm")));
         assertEquals("#valuables", completions.complete("valu", 8).getFirst().line());
         assertEquals("#snacks", new RuleCompletions<>(withAlias("snacks", "cookie")).complete("#sna", 8).getFirst().line());
         assertTrue(completions.complete("#", 100).stream().noneMatch(completion -> completion.line().contains("is/")));
