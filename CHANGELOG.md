@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.0+26.4 - 2026-12-23
+
+- `m:` is short for `minecraft:` on signs, in aliases and in `/tally groups`: `#m:planks`, `m:stone`, `-#m:logs`. It
+  means exactly what the long form does and leaves more room on a line. If a mod is really called `m`, its own names
+  come first.
+- The sign helper completes items and tags after `m:`, and the list of rules mentions it.
+- The README explains namespaces, and how `#stones` differs from `#c:stones`.
+- What signs written for 0.1.5 mean hasn't changed.
+
+This is the first public version since 0.1.3. 0.1.4 and 0.1.5 were never published; what they brought is listed below.
+
 ## 0.1.5+26.4 - 2026-12-22
 
 - Groups for metals and gems: `#iron`, `#gold`, `#diamond`, `#netherite`, `#emerald`, `#lapis`, `#coal` and

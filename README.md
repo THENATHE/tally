@@ -8,7 +8,7 @@ chests in their area, walk straight to the right one with a whole stack, and fol
 Only the server needs Tally. Players join with an unmodded game and see all of it, and it works the same in single
 player. Installed on a client too, it adds a helper for writing the signs.
 
-**This is a test build.** What has been tested and what hasn't is listed [below](#testing). Please report problems under
+What has been tested and what hasn't is listed [below](#testing). Please report problems under
 [Issues](https://github.com/THENATHE/tally/issues).
 
 ## What it does
@@ -74,11 +74,11 @@ matter, and waxed signs work.
 | `Spruce Logs` | what fits all the words: spruce logs and stripped spruce logs |
 | `Stone` | stone first of all, and everything else with "stone" in its name |
 | `=Stone` or `"Stone"` | only stone |
-| `minecraft:stone` | only the item with that id |
+| `minecraft:stone` or `m:stone` | only the item with that id. `m:` is [short for `minecraft:`](#namespaces) |
 | `#spruce`, `#iron`, `#lights` | a group: everything made of spruce, of iron, or giving light. [All groups](#groups) |
 | `#iron_tools` | what two groups have in common: tools of iron |
 | `#iron_farm` | what an iron farm gives: iron ingots, poppies, and iron blocks |
-| `#logs`, `#c:ingots` | an item tag |
+| `#logs`, `#m:logs`, `#c:ingots` | an item tag |
 | `#spruce stairs` | what is in the group and fits the word: only spruce stairs |
 | `Food` | a word from the alias table in the settings |
 | `Spruce -leaves` | spruce, but no leaves from this rule |
@@ -267,9 +267,29 @@ coal, redstone and quartz are `#diamond_ore` and so on, their blocks `#diamond_b
 | `#end` (`#the_end`) | 20 | what comes from the End |
 | `#ocean` | 68 | prismarine, coral, sponges, sea plants, fish and sea treasure |
 
-A `#name` is the first of these that exists: your own alias, a group from the tables above, an item tag. A namespace
-says exactly which: `#minecraft:copper` or `#c:bricks` is always the tag, `#tally:copper` always Tally's group. These
-groups share their name with a tag and hold more than it does:
+### Namespaces
+
+A `#name` is the first of these that exists: your own alias, a group from the tables above, an item tag. In front of a
+colon you can say whose name you mean, and then nothing else is looked at:
+
+| Written | Means |
+|---|---|
+| `#m:stairs`, `#m:copper` | the game's own tag of that name. `m:` is short for `minecraft:`, which works too but takes up half a line |
+| `#c:stones`, `#c:ingots/iron` | a common tag. `c` belongs to no mod: it is the namespace Fabric API and most mods share, so that all their ingots or ores end up in one tag |
+| `#somemod:gears` | a tag of that mod |
+| `#tally:stones` | Tally's group, even if you have an alias of that name |
+| `m:stone`, `somemod:gear` | without a `#`, the item with that id |
+
+- `#m:` and `#c:` never mean a Tally group. `#stones` is Tally's group with every kind of stone and everything made of
+  it (156 items); `#c:stones` is the tag, with only the plain blocks of six stones.
+- They never mean two names in one either: `#iron_tools` is iron and tools, `#m:iron_tools` would have to be a tag, and
+  there is none.
+- They work wherever a name does: `#spruce -#m:planks`, `-m:stone`, `=m:stone`, `#m:logs spruce`, in aliases, and for a
+  name that goes on in the next line after a `_`.
+- If a mod is really called `m`, its own items and tags come first, and `m:` is Minecraft for all other names. The
+  server log says so.
+
+These groups share their name with a tag and hold more than it does:
 
 | Group | The tag |
 |---|---|
@@ -478,9 +498,9 @@ With Tally on the client as well, the edit screen of a sign on a chest golems so
 - a short list of the rules, and a button that turns the helper off (kept in `config/tally-client.json`).
 
 After a `#` it suggests groups first, with a line on what is in them, then names made of two (`#iron_tools`), then item
-tags. All numbers are without what is left out. It uses the server's groups,
-aliases and settings. On a server without Tally the helper stays away and signs are edited as
-usual.
+tags. After `m:` or `#m:` it completes the game's items and tags in the short form. All numbers are without what is left
+out. It uses the server's groups, aliases and settings. On a server without Tally the helper stays away and signs are
+edited as usual.
 
 ## Commands
 
@@ -489,7 +509,7 @@ For operators:
 - `/tally info`: what the golems know about the chest you are looking at, what its signs mean, how many golems are in
   range, and why they leave it alone if they do.
 - `/tally groups`: all groups for signs. With a name behind it, what is in that group or item tag, or in a name made of
-  two such as `iron_tools`.
+  two such as `iron_tools`. `/tally groups m:copper` shows the tag.
 - `/tally reload`: reads `config/tally.json` again. `/reload` does too.
 
 ## Settings
@@ -566,18 +586,18 @@ alias of the same name changes one:
 
 ## Testing
 
-Version 0.1.5+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
+Version 1.0.0+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
-- 86 unit tests of the rule language, the groups with the game's real items and tags, signs of several lines, the order
-  of chests, settings and sign colours;
-- 61 game tests with real golems, chests and signs on a test server, with and without Lithium 0.27.1;
-- an unmodded client on a dedicated server with Tally: sorting with `#iron` / `-#armor`, `#iron_farm` and a rule over
-  two lines, sign colours, `/tally groups`;
-- scripted clients with Tally: 27 checks of the sign helper and the sign colours on that server, a server without Tally,
-  and single player.
+- 93 unit tests of the rule language, the groups with the game's real items and tags, namespaces, signs of several
+  lines, the order of chests, settings and sign colours;
+- 62 game tests with real golems, chests and signs on a test server, also with Lithium 0.27.1 and on Minecraft 26.4.1;
+- an unmodded client on a dedicated server with Tally: sorting, sign colours, writing a sign with `m:`, `/tally groups`;
+- scripted clients with Tally: 31 checks of the sign helper and the sign colours on that server, a server without Tally,
+  and single player;
+- a settings file from 0.1.3 with an alias of its own: read with the same values and not changed.
 
-Minecraft 26.4.1 and the server load were tried with 0.1.3 and not again since: 40 golems among 600 chests with items
-coming in all the time took 0.7 ms of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
+The server load was measured with 0.1.3 and not again since: 40 golems among 600 chests with items coming in all the
+time took 0.7 ms of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
 
 Not tested: sounds, long play, taking the mod out of a world, other mods beside it apart from Lithium, and proxy
 servers.

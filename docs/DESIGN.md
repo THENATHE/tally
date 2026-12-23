@@ -153,6 +153,13 @@ words, as they were before; only if no item of the group has them are they tried
 behind a minus inside a rule. A catch-all alias is never a half. A group for a part is written out only where a pair
 would miss something, as raw iron in `#iron_ore`.
 
+A name with a namespace is only looked up as a tag, or as a group behind `tally:`, and never cut in two. `m:` stands for
+`minecraft:`. It is resolved in two places, `RuleCompiler.fullTagName` and `positionById`, right before the lookup, so
+everything after that sees the long form, and `NamespaceTest` compares the two for every tag and item of the game. A mod
+with the id `m` is possible, so a name that exists under the real `m` goes first. Nothing written before 1.0.0 is
+affected: `m:` was never understood. There is no `t:` for `tally:`. The groups are what a bare name finds anyway, and
+another prefix is one more that a mod could have, and this one reads like "tag".
+
 Farms are groups like any other. Their lists are plain items, taken from the loot tables of 26.4, because "what a farm
 gives" can't be told from names. `MaterialsAndFarmsTest` checks that every one of them exists and that each product with
 a storage block has it beside it, fishing aside.
@@ -213,7 +220,7 @@ the server's settings the helper never appears.
 
 ## Tests
 
-- `./gradlew test`: the rule language, groups, completions, destination order, settings and sign colours.
+- `./gradlew test`: the rule language, groups, namespaces, completions, destination order, settings and sign colours.
 - `./gradlew runGameTest`: real golems and signs on a test server. `MishapGameTests` holds what goes wrong midway,
   `PaceGameTests` speed and the length of visits, `RobustnessGameTests` failing chests, budgets and a crowded hall.
 - `qa/`: `run_server.py` and `run_client.py` run a server and either an unmodded client (`--vanilla`) or one with the
