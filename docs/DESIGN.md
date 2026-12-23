@@ -99,12 +99,25 @@ fewer being better.
 | `DUMP` | `#Dump` |
 | `ANYTHING` | `*`, or a sign with only exclusions and no line that isn't understood |
 
-A sign that is no rule by itself, such as a label, is left out when the signs of a chest are put together.
+### One statement
+
+All lines on a chest are compiled together, front, back and every sign on either half. A line break separates rules just
+as a comma does, so `RuleCompiler` makes no difference between them, except that each line gets its own colour.
+`ChestRule.isRule` is true as soon as any part is understood. A sign that is no rule by itself, such as a label, is left
+out when the signs of a chest are put together.
+
+An exclusion at the start of a line or behind a comma is a part of its own and applies to the chest. One behind a space
+belongs to its rule.
+
+`RuleCompiler.statements` joins a line that ends with an underscore to the next one, before anything else is read. An
+underscore was free: names never end with one. `+` and `&` do turn up at the end of labels. The joining stops at an
+empty line and at the end of a side: the back of a sign and other signs are pieces of their own to whoever reads them.
 
 An item takes the best rule on its chest. The count is that of the whole rule, less what the sign leaves out. A rule
 that covers a part of what another covers thus always comes before it, unless the other one names the item. A word that
-is also an alias is one rule that matches both. Equal counts are a tie, settled by which chest holds the item and which
-is nearer.
+is also an alias is one rule that matches both. Equal counts are a tie, settled by which chest holds the item, which is
+nearer, and last by position (y, z, x). The last one matters only for equal distances. Without it the order of a hash
+map would decide, which can change with a restart.
 
 `DestinationRanking` holds the order between signed and unsigned chests: `EXACT` signs, unsigned chests that hold the
 item, all other signs in the order of the table, empty unsigned chests.
@@ -128,6 +141,22 @@ written exactly going before one that only fits as a plural:
 3. an item tag;
 4. an alias that came with Tally.
 
+A name that is none of these may be made of two, `#iron_tools`. `RuleCompiler.pair` cuts it at each underscore, from the
+right, and takes the items both halves share:
+
+1. where both halves are groups, tags or the owner's aliases;
+2. else, if the whole is the name of an item, that item. `#oak_leaves` is one, since leaves aren't in `#oak`;
+3. else, where one half is a name and the other fits as words: `#wooden_tools`.
+
+This comes last, so it never changes a name that means something already. With a space the words behind a group stay
+words, as they were before; only if no item of the group has them are they tried as a name (`#iron weapons`), and not
+behind a minus inside a rule. A catch-all alias is never a half. A group for a part is written out only where a pair
+would miss something, as raw iron in `#iron_ore`.
+
+Farms are groups like any other. Their lists are plain items, taken from the loot tables of 26.4, because "what a farm
+gives" can't be told from names. `MaterialsAndFarmsTest` checks that every one of them exists and that each product with
+a storage block has it beside it, fishing aside.
+
 The groups are in `tally/groups.json` in the jar, in the language of the aliases with two additions: `brick_*` is an id
 with anything in place of the star, and the tags `#tally:is/block` and `#tally:is/edible` say what no tag does. They are
 made of words, tags and exceptions rather than lists of items, so new items of the game and of mods fall into them.
@@ -147,8 +176,8 @@ has to be compared as well.
   and `#seeds` stay tags because the alias of that name means something else.
 - `#junk` has no group: the alias `Junk` is a catch-all, and `#junk` is the same.
 
-What a group holds is worked out once, when the rules are built; all of them together take about 1 ms. A sign with a
-group is read as quickly as one with words. The server sends the groups to the helper with its aliases, about 20 KB once
+What a group holds is worked out once, when the rules are built; all of them together take about 3 ms. A sign with a
+group is read as quickly as one with words. The server sends the groups to the helper with its aliases, about 33 KB once
 per player with Tally, so both agree even if their versions differ.
 
 ## Sign colours

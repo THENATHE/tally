@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.5+26.4 - 2026-12-22
+
+- Groups for metals and gems: `#iron`, `#gold`, `#diamond`, `#netherite`, `#emerald`, `#lapis`, `#coal` and
+  `#redstone_material`, with ore, raw metal, blocks, tools and armor. `#iron_ore` and `#iron_blocks` are parts of them.
+- Two names make one: `#iron_tools` is what `#iron` and `#tools` share, and so with any groups or item tags, such as
+  `#gold_armor`, `#copper_doors` or `#deepslate_ores`.
+- Groups for farms: `#iron_farm` takes iron ingots, poppies and iron blocks. There are 83, for mobs, animals, plants and
+  blocks, each with the blocks made of what it gives.
+- `#iron -#armor` works, as does leaving out any group, tag or name made of two, on the same line, behind a comma or on
+  another line or sign.
+- A line that ends with `_` goes on in the next: `#light_blue_` above `wool`.
+- A line with a part that isn't understood still works for the rest of it, as it always did on separate lines: `Iron,
+  Blorp` takes iron. The line stays red. Before, a sign with nothing but such a line had no rule.
+- Between chests that are equal in everything, distance included, golems now always choose the same one, also after a
+  restart.
+- `#coal`, `#iron_ore`, `#gold_ore` and `#copper_ore` used to be item tags and are groups now, with everything the tag
+  has and more: coal ore and blocks, raw metal. `#minecraft:coals` and `#minecraft:iron_ores` still are the tags. Words
+  without a `#` mean what they did.
+- The sign helper suggests the new names, writes them with underscores, shows a rule over two lines as one, and counts
+  without what is left out.
+
 ## 0.1.4+26.4 - 2026-12-22
 
 - Groups for signs: `#spruce` is everything made of spruce, `#stone` everything made of stone, `#red` everything dyed

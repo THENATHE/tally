@@ -65,8 +65,7 @@ Between equals, a chest that already has the item wins, then the nearest.
 
 ## Signs
 
-Put any kind of sign on the chest: on its side, on top, or hanging from it or beside it. Every line is a rule, both
-sides count, and several signs on a chest (or on either half of a double chest) add up. Capitals and plurals don't
+Put any kind of sign on the chest: on its side, on top, or hanging from it or beside it. Capitals and plurals don't
 matter, and waxed signs work.
 
 | Line | What the chest takes |
@@ -76,19 +75,40 @@ matter, and waxed signs work.
 | `Stone` | stone first of all, and everything else with "stone" in its name |
 | `=Stone` or `"Stone"` | only stone |
 | `minecraft:stone` | only the item with that id |
-| `#spruce`, `#red`, `#lights` | a group: everything made of spruce, dyed red, or giving light. [All groups](#groups) |
+| `#spruce`, `#iron`, `#lights` | a group: everything made of spruce, of iron, or giving light. [All groups](#groups) |
+| `#iron_tools` | what two groups have in common: tools of iron |
+| `#iron_farm` | what an iron farm gives: iron ingots, poppies, and iron blocks |
 | `#logs`, `#c:ingots` | an item tag |
 | `#spruce stairs` | what is in the group and fits the word: only spruce stairs |
 | `Food` | a word from the alias table in the settings |
-| `Spruce -leaves` | spruce, but no leaves from this line |
-| `-leaves` or `!leaves` | on its own line: no leaves in this chest, whatever the other lines say |
-| `Sand, Gravel` | two rules on one line |
+| `Spruce -leaves` | spruce, but no leaves from this rule |
+| `#iron -#armor` | everything of iron except armor |
+| `-leaves` or `!leaves` | on its own line or after a comma: no leaves in this chest, whatever the rest says |
+| `Sand, Gravel` | two rules on one line: sand and gravel |
 | `#Dump` | whatever no other chest has or asks for, see below |
 | `*` | the same, but after any `#Dump` chest |
 
 A sign with only exclusions takes everything else, unless one of its other lines isn't understood: a misspelt word
 next to `-leaves` doesn't turn the chest into a catch-all. Words such as "all" and "other" may be added and mean
 nothing (`All other spruce` is `Spruce`), and frames like `[Logs]` or `- Logs -` and arrows like `-> Logs` are ignored.
+
+### Several lines, several signs
+
+All lines on a chest are one statement, front and back and on every sign the chest or its other half has. It makes no
+difference how you spread it:
+
+- **A new line is a comma.** Both start a new rule, and the chest takes what any of its rules asks for. `Sand` above
+  `Gravel` is `Sand, Gravel`.
+- **A space narrows.** Everything within one rule has to fit: `Spruce Logs` is not spruce and logs, but the logs of
+  spruce.
+- **Leaving things out** works for the whole chest when it stands on its own, on a line, behind a comma or on another
+  sign. `#iron -#armor`, `#iron, -#armor` and `#iron` above `-#armor` are the same. Behind a space it counts only for
+  the rule it is in, which matters once there are more: `#iron -#armor, #gold` still takes golden armor.
+- **Too long for one line?** End the line with `_` and the rule goes on in the next: `#light_blue_` above `wool` is
+  `#light_blue_wool`, `#iron_` above `-#armor` is `#iron -#armor`. This works on lines that follow each other on one
+  side of a sign.
+
+Every part is judged by itself. With `Iron, Blorp` the chest gets iron, and the line is red because of "Blorp".
 
 ### Groups
 
@@ -98,24 +118,27 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 `#banners`, `#candles`, `#rails`, `#leaves`, `#saplings`, `#flowers`, `#crops`, `#seeds`, `#dyes`, `#ingots`, `#gems`,
 `#potions`, `#buckets`, `#arrows`, `#tools` and many more.
 
-- Names of several words can be written with spaces or underscores: `#dark oak`, `#dark_oak`. Singular and plural both
+- Names of several words can be written with underscores or spaces: `#dark_oak`, `#dark oak`. Singular and plural both
   work, except that `#stone` is what is made of stone and `#stones` is every kind of stone.
-- On one line, everything has to fit: `#spruce stairs` or `#spruce #stairs` is only spruce stairs, `#red wool` only red
-  wool.
-- `-#planks` leaves a group out, like any other rule.
+- **Two names make one.** `#iron_tools` is what `#iron` and `#tools` share, and so with any two groups or tags:
+  `#gold_armor`, `#copper_doors`, `#spruce_stairs`, `#deepslate_ores`. If that finds nothing, `#raw_iron` or
+  `#oak_leaves` is the item of that name, and one half may be a plain word, as in `#wooden_tools`.
+- `#spruce stairs` and `#spruce #stairs` are only spruce stairs too. Words behind a space stay words, though:
+  `#red wool` is all red things with "wool" in their name, stairs and slabs too, and `#red_wool` just the block.
+- `-#planks` leaves a group out, like any other rule: `#spruce -#planks -#stairs`, `-#iron_armor`, `-#minecraft:logs`.
 - Leaves and saplings are the tree, not made of its wood, so `#spruce` leaves them out while the word `Spruce` has them.
-  They have tags of their own, and `#tree parts` has both.
+  They have tags of their own, and `#tree_parts` has both.
 - Items of mods are found by their names and tags: a "Spruce Table" is in `#spruce`.
-- `/tally groups` lists all groups, `/tally groups dark oak` shows what is in one.
+- `/tally groups` lists all groups, `/tally groups iron_farm` shows what is in one.
 
 **Wood**
 
 | Group | Items | What is in it |
 |---|---|---|
-| `#oak`, `#spruce`, `#birch`, `#jungle`, `#acacia`, `#dark oak`, `#pale oak`, `#mangrove`, `#cherry`, `#poplar`, `#bamboo`, `#crimson`, `#warped` | 16 to 20 each | everything made of that wood: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, buttons, pressure plates, signs, shelves, boats |
+| `#oak`, `#spruce`, `#birch`, `#jungle`, `#acacia`, `#dark_oak`, `#pale_oak`, `#mangrove`, `#cherry`, `#poplar`, `#bamboo`, `#crimson`, `#warped` | 16 to 20 each | everything made of that wood: logs, planks, stairs, slabs, fences, gates, doors, trapdoors, buttons, pressure plates, signs, shelves, boats |
 | `#wooden` | 233 | everything made of any wood |
 | `#wood` | 61 | logs, wood and planks of every kind |
-| `#tree parts` | 34 | leaves, saplings, roots and nether fungi |
+| `#tree_parts` | 34 | leaves, saplings, roots and nether fungi |
 
 **Stone and other materials**
 
@@ -133,13 +156,13 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 | `#sulfur` | 15 | everything made of sulfur |
 | `#basalt` | 3 | basalt, polished and smooth |
 | `#blackstone` | 17 | everything made of blackstone |
-| `#end stone` | 5 | everything made of end stone |
+| `#end_stone` | 5 | everything made of end stone |
 | `#stones` | 156 | every kind of stone in the groups above, and dripstone |
 | `#sandstone` | 10 | everything made of yellow sandstone |
-| `#red sandstone` | 10 | everything made of red sandstone |
-| `#clay bricks` | 5 | the red bricks, what is made of them, and the brick item |
-| `#mud bricks` | 4 | everything made of mud bricks |
-| `#nether bricks` | 12 | nether bricks and red nether bricks, what is made of them, and the item |
+| `#red_sandstone` | 10 | everything made of red sandstone |
+| `#clay_bricks` | 5 | the red bricks, what is made of them, and the brick item |
+| `#mud_bricks` | 4 | everything made of mud bricks |
+| `#nether_bricks` | 12 | nether bricks and red nether bricks, what is made of them, and the item |
 | `#bricks` | 84 | every kind of bricks, from stone bricks to nether bricks |
 | `#quartz` | 10 | quartz and everything made of it, no ore |
 | `#prismarine` | 12 | prismarine, its shards and crystals, and what is made of it |
@@ -151,11 +174,44 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 | `#snow` | 8 | snow and what is made of it |
 | `#soil` | 19 | dirt, sand, gravel, clay, mud and other ground |
 
+**Metals and gems**
+
+| Group | Items | What is in it |
+|---|---|---|
+| `#iron` | 23 | everything of iron: ore, raw iron, ingots, blocks, tools, weapons, armor, doors, bars and chains |
+| `#iron_ore` | 3 | iron ore and raw iron |
+| `#iron_blocks` | 2 | blocks of iron and of raw iron |
+| `#gold` (`#golden`) | 24 | everything of gold: ore, raw gold, ingots, blocks, tools, weapons, armor, golden food |
+| `#gold_ore` | 4 | gold ore and raw gold |
+| `#gold_blocks` | 2 | blocks of gold and of raw gold |
+| `#diamond` | 16 | everything of diamond: ore, gems, blocks, tools, weapons and armor |
+| `#netherite` | 17 | everything of netherite, ancient debris and the upgrade template too |
+| `#emerald` | 4 | emeralds, their ore and blocks |
+| `#lapis` | 4 | lapis lazuli, its ore and blocks |
+| `#coal` | 5 | coal and charcoal, coal ore and blocks |
+| `#copper_ore` | 3 | copper ore and raw copper |
+| `#copper_blocks` | 9 | plain blocks of copper, however weathered, and of raw copper |
+| `#redstone_material` | 4 | redstone dust, its ore and blocks |
+| `#redstone_blocks` | 1 | blocks of redstone |
+
+The parts of a metal come from the two names in one:
+
+| | Items | What is in it |
+|---|---|---|
+| `#iron_tools` | 6 | axe, hoe, pickaxe, shovel, and sword and spear, which the tag `#tools` counts as tools |
+| `#iron_weapons` | 2 | sword and spear; narrower than `#iron_tools`, so with both chests they go here |
+| `#iron_armor` | 6 | helmet to boots, horse and nautilus armor |
+| `#iron_ingots`, `#iron_nuggets` | 1 each | |
+
+The same goes for gold, diamond, netherite and copper, as far as the items exist. The ores of diamond, emerald, lapis,
+coal, redstone and quartz are `#diamond_ore` and so on, their blocks `#diamond_blocks`. Take away what you don't want:
+`#iron -#armor -#ores`. What is only crafted with iron, such as buckets, shears and hoppers, isn't in `#iron`.
+
 **Colours**
 
 | Group | Items | What is in it |
 |---|---|---|
-| `#white`, `#light gray`, `#gray`, `#black`, `#brown`, `#red`, `#orange`, `#yellow`, `#lime`, `#green`, `#cyan`, `#light blue`, `#blue`, `#purple`, `#magenta`, `#pink` | 20 each | everything dyed in that colour, and the dye; `#grey` and `#light grey` work too |
+| `#white`, `#light_gray`, `#gray`, `#black`, `#brown`, `#red`, `#orange`, `#yellow`, `#lime`, `#green`, `#cyan`, `#light_blue`, `#blue`, `#purple`, `#magenta`, `#pink` | 20 each | everything dyed in that colour, and the dye; `#grey` and `#light_grey` work too |
 | `#colors` (`#colours`) | 320 | everything dyed, and all dyes |
 
 **Kinds of block**
@@ -163,9 +219,9 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 | Group | Items | What is in it |
 |---|---|---|
 | `#glass` | 35 | glass blocks and panes of every colour |
-| `#panes` (`#glass panes`) | 17 | glass panes |
+| `#panes` (`#glass_panes`) | 17 | glass panes |
 | `#carpets` | 18 | carpets, moss carpets too |
-| `#pressure plates` | 17 | all pressure plates |
+| `#pressure_plates` | 17 | all pressure plates |
 | `#shelves` | 13 | wooden shelves |
 | `#torches` | 4 | all torches |
 | `#lights` | 50 | torches, lanterns, candles, lamps, froglights and other light sources |
@@ -174,8 +230,8 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 | `#heads` | 7 | mob heads and skulls |
 | `#storage` | 47 | chests, barrels, shulker boxes, bundles and decorated pots |
 | `#workstations` | 22 | crafting table, furnaces, anvils and other blocks to work at |
-| `#metal blocks` | 7 | blocks of iron, gold, copper and netherite, raw ones too |
-| `#building` (`#building blocks`) | 618 | blocks to build with: wood, stone, bricks, glass, concrete, wool, terracotta and their shapes |
+| `#metal_blocks` | 7 | blocks of iron, gold, copper and netherite, raw ones too |
+| `#building` (`#building_blocks`) | 618 | blocks to build with: wood, stone, bricks, glass, concrete, wool, terracotta and their shapes |
 | `#decoration` (`#decorations`) | 167 | carpets, candles, banners, beds, signs, pots, paintings, heads and the like |
 
 **Sorting**
@@ -183,14 +239,14 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 | Group | Items | What is in it |
 |---|---|---|
 | `#food` | 42 | everything to eat |
-| `#raw food` | 9 | raw meat and raw fish |
-| `#cooked food` | 8 | cooked meat, cooked fish and baked potatoes |
+| `#raw_food` | 9 | raw meat and raw fish |
+| `#cooked_food` | 8 | cooked meat, cooked fish and baked potatoes |
 | `#fish` | 6 | fish, raw and cooked |
 | `#farming` | 24 | crops, seeds, hoes and bone meal |
 | `#plants` | 94 | flowers, saplings, leaves, mushrooms, vines, bushes, moss and water plants |
-| `#mob drops` (`#drops`) | 23 | what mobs drop: bones, string, gunpowder, leather, pearls... |
+| `#mob_drops` (`#drops`) | 23 | what mobs drop: bones, string, gunpowder, leather, pearls... |
 | `#ores` | 19 | ore blocks and ancient debris |
-| `#raw ores` (`#raw materials`) | 3 | raw iron, copper and gold |
+| `#raw_ores` (`#raw_materials`) | 3 | raw iron, copper and gold |
 | `#metals` | 10 | ingots, nuggets and raw metals |
 | `#minerals` | 38 | ores, raw metals, ingots, nuggets, gems, coal, redstone and lapis |
 | `#valuables` | 25 | diamonds, emeralds, netherite and rare finds |
@@ -199,16 +255,16 @@ works the same way: `#planks`, `#logs`, `#stairs`, `#slabs`, `#walls`, `#fences`
 | `#redstone` | 72 | redstone, its components, buttons, pressure plates, bulbs and lightning rods |
 | `#brewing` | 18 | potions, bottles, the brewing stand and ingredients |
 | `#books` | 5 | books, written and enchanted ones too |
-| `#discs` (`#music discs`) | 24 | music discs |
+| `#discs` (`#music_discs`) | 24 | music discs |
 | `#maps` | 18 | empty maps and all others |
 | `#fireworks` | 2 | rockets and stars |
-| `#patterns` (`#banner patterns`) | 10 | banner patterns |
-| `#sherds` (`#pottery sherds`) | 23 | pottery sherds |
-| `#templates` (`#smithing templates`, `#armor trims`) | 19 | smithing templates |
-| `#spawn eggs` | 89 | all spawn eggs |
+| `#patterns` (`#banner_patterns`) | 10 | banner patterns |
+| `#sherds` (`#pottery_sherds`) | 23 | pottery sherds |
+| `#templates` (`#smithing_templates`, `#armor_trims`) | 19 | smithing templates |
+| `#spawn_eggs` | 89 | all spawn eggs |
 | `#transport` | 51 | rails, minecarts, boats, saddle, harnesses, elytra and leads |
 | `#nether` | 110 | what comes from the Nether |
-| `#end` (`#the end`) | 20 | what comes from the End |
+| `#end` (`#the_end`) | 20 | what comes from the End |
 | `#ocean` | 68 | prismarine, coral, sponges, sea plants, fish and sea treasure |
 
 A `#name` is the first of these that exists: your own alias, a group from the tables above, an item tag. A namespace
@@ -223,6 +279,8 @@ groups share their name with a tag and hold more than it does:
 | `#end stone` | `#c:end_stones` is only the plain block |
 | `#ice` | `#c:ice` has no slabs, stairs, walls or icicles |
 | `#ores` | `#minecraft:ores` has no ancient debris |
+| `#coal`, `#coals` | `#minecraft:coals` is only coal and charcoal |
+| `#iron_ores`, `#gold_ores`, `#copper_ores` | `#minecraft:iron_ores` and so on have no raw metal |
 | `#music discs` | `#c:music_discs` has no disc fragments |
 
 `#stone` and `#cobblestone` used to find the tags `#c:stones` and `#c:cobblestones` as their singular. They are groups
@@ -230,6 +288,121 @@ now; the tags still go by their own names, `#cobblestones` and `#c:stones`.
 
 Words without a `#` mean what they always did. `Food` and `#food` are the same, but a word also fits names: `Lights`
 includes light blue wool and `Armor` the armor stand, `#lights` and `#armor` don't.
+
+### Farms
+
+`#<name>_farm` is what comes out of a farm, together with the blocks made of it, so one word on one chest does for the
+whole farm: `#iron_farm` takes iron ingots, poppies and iron blocks. The lists follow what the game lets those mobs and
+plants drop. Worn armor and tools of zombies and skeletons are left out.
+
+**Mobs**
+
+| Farm | Items | What it takes |
+|---|---|---|
+| `#iron_farm` | 3 | what iron golems drop, and iron blocks |
+| `#gold_farm` (`#zombified_piglin_farm`) | 6 | what zombified piglins drop, and gold blocks |
+| `#mob_farm` (`#monster_farm`) | 21 | what zombies, skeletons, creepers, spiders and witches drop, and its blocks |
+| `#zombie_farm` (`#husk_farm`) | 7 | what zombies and husks drop, and iron blocks |
+| `#skeleton_farm` (`#bone_farm`, `#stray_farm`) | 6 | what skeletons and strays drop, bone meal and bone blocks |
+| `#creeper_farm` (`#gunpowder_farm`, `#music_disc_farm`) | 13 | gunpowder and the music discs of creepers |
+| `#spider_farm` (`#string_farm`, `#cave_spider_farm`) | 2 | string and spider eyes |
+| `#drowned_farm` (`#copper_farm`, `#trident_farm`) | 6 | copper, tridents, shells and rotten flesh, and copper blocks |
+| `#witch_farm` (`#redstone_farm`, `#glowstone_farm`) | 9 | what witches drop, and blocks of redstone and glowstone |
+| `#slime_farm` | 2 | slime balls and blocks |
+| `#enderman_farm` (`#ender_farm`, `#pearl_farm`) | 1 | ender pearls |
+| `#phantom_farm` | 1 | phantom membranes |
+| `#raid_farm` (`#emerald_farm`, `#totem_farm`) | 18 | what raiders drop, witches included, and blocks of emerald, redstone and glowstone |
+| `#guardian_farm` (`#prismarine_farm`) | 10 | prismarine shards and crystals, fish and wet sponges, and prismarine blocks |
+| `#blaze_farm` | 2 | blaze rods and powder |
+| `#wither_skeleton_farm` (`#wither_skull_farm`) | 7 | skulls, coal, bones and stone swords, and blocks of coal and bone |
+| `#ghast_farm` | 3 | ghast tears, gunpowder and their music disc |
+| `#magma_cube_farm` (`#magma_farm`, `#froglight_farm`) | 5 | magma cream and froglights, and magma blocks |
+| `#hoglin_farm` | 3 | porkchops and leather |
+| `#bartering_farm` (`#barter_farm`, `#piglin_farm`) | 21 | what piglins give for gold, and blocks of quartz and nether bricks |
+| `#shulker_farm` | 1 | shulker shells |
+| `#wither_farm` (`#nether_star_farm`) | 1 | nether stars |
+| `#wither_rose_farm` | 1 | wither roses |
+| `#breeze_farm` | 2 | breeze rods and wind charges |
+| `#creaking_farm` (`#resin_farm`) | 2 | resin, and resin blocks |
+| `#frostbite_farm` | 2 | ice balls and rotten flesh |
+
+**Animals**
+
+| Farm | Items | What it takes |
+|---|---|---|
+| `#cow_farm` (`#leather_farm`, `#mooshroom_farm`) | 3 | beef and leather |
+| `#pig_farm` | 2 | porkchops |
+| `#sheep_farm` (`#wool_farm`) | 18 | wool of every colour and mutton |
+| `#chicken_farm` (`#egg_farm`, `#feather_farm`) | 6 | eggs, feathers and chicken |
+| `#rabbit_farm` | 4 | rabbit, hides and feet |
+| `#bee_farm` (`#honey_farm`, `#honeycomb_farm`) | 4 | honeycombs and honey, and their blocks |
+| `#squid_farm` (`#ink_farm`, `#glow_squid_farm`) | 2 | ink sacs, glowing ones too |
+| `#fish_farm` (`#cod_farm`, `#salmon_farm`) | 8 | fish, raw and cooked, bone meal and bone blocks |
+| `#fishing_farm` | 23 | everything a fishing rod can catch |
+| `#turtle_farm` (`#turtle_scute_farm`) | 3 | turtle scutes, eggs and seagrass |
+| `#armadillo_farm` (`#armadillo_scute_farm`) | 1 | armadillo scutes |
+| `#sniffer_farm` | 4 | what sniffers dig up, and the flowers it grows into |
+| `#goat_farm` (`#goat_horn_farm`) | 1 | goat horns |
+
+**Plants**
+
+| Farm | Items | What it takes |
+|---|---|---|
+| `#crop_farm` (`#villager_farm`) | 9 | what villagers farm: wheat, carrots, potatoes, beetroot and their seeds, bread and hay |
+| `#wheat_farm` | 3 | wheat, its seeds and hay |
+| `#carrot_farm` | 1 | carrots |
+| `#potato_farm` | 3 | potatoes, baked and poisonous ones too |
+| `#beetroot_farm` | 2 | beetroot and its seeds |
+| `#pumpkin_farm` | 3 | pumpkins, whole and carved, and their seeds |
+| `#melon_farm` | 3 | melons, slices and seeds |
+| `#sugar_cane_farm` (`#sugarcane_farm`, `#cane_farm`) | 1 | sugar cane |
+| `#bamboo_farm` | 2 | bamboo and its blocks |
+| `#cactus_farm` | 2 | cactus and its flowers |
+| `#kelp_farm` | 3 | kelp, dried kelp and its blocks |
+| `#nether_wart_farm` (`#wart_farm`) | 2 | nether wart and its blocks |
+| `#berry_farm` (`#sweet_berry_farm`, `#glow_berry_farm`) | 2 | sweet berries and glow berries |
+| `#cocoa_farm` (`#cocoa_bean_farm`) | 1 | cocoa beans |
+| `#mushroom_farm` | 6 | mushrooms and the blocks of huge ones |
+| `#chorus_farm` | 3 | chorus fruit and flowers |
+| `#flower_farm` | 31 | flowers of every kind |
+| `#vine_farm` | 3 | vines, weeping and twisting ones too |
+| `#moss_farm` | 6 | moss and what grows on it |
+| `#dripleaf_farm` | 2 | dripleaf |
+| `#sea_pickle_farm` | 1 | sea pickles |
+| `#bone_meal_farm` (`#bonemeal_farm`, `#compost_farm`) | 2 | bone meal and bone blocks |
+| `#tree_farm` | 68 | logs, leaves and saplings of every tree, sticks and apples |
+| `#oak_farm` | 8 | what oak trees give: logs, leaves, saplings, sticks and apples |
+| `#spruce_farm`, `#birch_farm`, `#jungle_farm`, `#acacia_farm`, `#pale_oak_farm`, `#mangrove_farm`, `#cherry_farm` | 7 each | their logs, leaves and saplings, and sticks |
+| `#dark_oak_farm` | 8 | what dark oak trees give: logs, leaves, saplings, sticks and apples |
+| `#poplar_farm` | 9 | what poplar trees give: logs, leaves, saplings and sticks |
+| `#fungus_farm` (`#nether_tree_farm`, `#crimson_farm`, `#warped_farm`) | 13 | stems, wart blocks and shroomlights of huge fungi, and the fungi |
+
+**Blocks**
+
+| Farm | Items | What it takes |
+|---|---|---|
+| `#cobblestone_farm` (`#cobble_farm`, `#stone_farm`) | 2 | cobblestone and stone |
+| `#basalt_farm` | 1 | basalt |
+| `#obsidian_farm` | 1 | obsidian |
+| `#amethyst_farm` | 3 | amethyst shards and clusters, and amethyst blocks |
+| `#dripstone_farm` | 2 | pointed dripstone and dripstone blocks |
+| `#lava_farm` | 2 | lava buckets and empty ones |
+| `#clay_farm` (`#mud_farm`) | 3 | clay and mud |
+| `#snow_farm` (`#snow_golem_farm`) | 3 | snowballs, snow and snow blocks |
+| `#ice_farm` | 3 | ice, packed and blue ice |
+| `#sculk_farm` | 5 | sculk and all that grows on it |
+
+A farm is narrow, so its chest comes before broader ones: with `#iron_farm` (3 items) and `#iron` (23) side by side,
+ingots go to the farm's chest. That also goes for the big farms: `#mob_farm` (21) comes before `#iron` too, because
+zombies drop iron. `#mob_farm -#iron` leaves iron to others.
+
+Is something missing from a farm? Change it in the [settings](#settings), here with iron nuggets added:
+
+```json
+"aliases": {
+    "iron_farm": ["#iron_farm", "=iron nugget"]
+}
+```
 
 ### Example: three spruce chests
 
@@ -245,14 +418,29 @@ are more specific; if the log chest fills up, logs go to the third one.
 
 ### What is more specific
 
+When several signs ask for the same item, these decide, one after the other:
+
 1. The rule that names the item itself: `Stone` for stone, `=Stone`, `minecraft:stone`.
-2. Of all other rules, the one that matches fewer items, whether it is made of words, tags or a group. `Tulip` (4 items)
-   beats `#small_flowers`, `#spruce` beats `#wooden`, and `#wool` (16) beats a word that fits 40 items.
+2. Of all other rules, the one that matches fewer items. It makes no difference whether it is made of words, a group or
+   an item tag. `Tulip` (4 items) beats `#small_flowers`, and `#wool` (16) beats a word that fits 40 items.
 3. `#Dump`.
 4. `*`, and signs with only exclusions.
 
-What a rule leaves out counts: `Spruce -leaves` is more specific than `Spruce`, also with `-leaves` on its own line.
-Between rules that match equally many, the chest that already has the item wins, then the nearest.
+If two rules match equally many, the chest that already has the item wins, then the nearest one, and at the same
+distance always the same one: the lower, then the one further north, then further west. Nothing is left to chance, and a
+restart changes nothing.
+
+Two examples:
+
+- Spruce stairs, with one chest for `#stairs` (102 items) and one for `#spruce` (18), go to `#spruce`. When that is
+  full, they go to `#stairs`.
+- An iron pickaxe, with `#tools` (51) and `#iron` (23), goes to `#iron`. If it should go with the tools, write
+  `#iron -#tools` on the iron chest. `#iron_tools` (6) beats both.
+
+What is counted is the single rule that fits, not the whole sign: `Sand` stays just as narrow with ten other lines
+beside it. What the sign leaves out isn't counted, so `Spruce -leaves` is more specific than `Spruce`, also with
+`-leaves` on its own line. Items of mods count too, so the numbers can differ from those above. `/tally groups <name>`
+tells them.
 
 ### `#Dump` and `*`
 
@@ -289,7 +477,8 @@ With Tally on the client as well, the edit screen of a sign on a chest golems so
 - how much room is left on the line, since the game ignores typing past the edge without saying so;
 - a short list of the rules, and a button that turns the helper off (kept in `config/tally-client.json`).
 
-After a `#` it suggests groups first, with a line on what is in them, then item tags. It uses the server's groups,
+After a `#` it suggests groups first, with a line on what is in them, then names made of two (`#iron_tools`), then item
+tags. All numbers are without what is left out. It uses the server's groups,
 aliases and settings. On a server without Tally the helper stays away and signs are edited as
 usual.
 
@@ -299,7 +488,8 @@ For operators:
 
 - `/tally info`: what the golems know about the chest you are looking at, what its signs mean, how many golems are in
   range, and why they leave it alone if they do.
-- `/tally groups`: all groups for signs. With a name behind it, what is in that group or item tag.
+- `/tally groups`: all groups for signs. With a name behind it, what is in that group or item tag, or in a name made of
+  two such as `iron_tools`.
 - `/tally reload`: reads `config/tally.json` again. `/reload` does too.
 
 ## Settings
@@ -376,17 +566,18 @@ alias of the same name changes one:
 
 ## Testing
 
-Version 0.1.4+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
+Version 0.1.5+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
-- 70 unit tests of the rule language, the groups with the game's real items and tags, the order of chests, settings and
-  sign colours;
-- 58 game tests with real golems, chests and signs on a test server;
-- an unmodded client on a dedicated server with Tally: sorting with a `#spruce` chest, sign colours, `/tally groups`;
-- a scripted client with Tally on that server: 21 checks of the sign helper and the sign colours.
+- 86 unit tests of the rule language, the groups with the game's real items and tags, signs of several lines, the order
+  of chests, settings and sign colours;
+- 61 game tests with real golems, chests and signs on a test server, with and without Lithium 0.27.1;
+- an unmodded client on a dedicated server with Tally: sorting with `#iron` / `-#armor`, `#iron_farm` and a rule over
+  two lines, sign colours, `/tally groups`;
+- scripted clients with Tally: 27 checks of the sign helper and the sign colours on that server, a server without Tally,
+  and single player.
 
-A client with Tally on a server without it, single player, Lithium 0.27.1 beside Tally, Minecraft 26.4.1 and the server
-load were tried with 0.1.3 and not again since: 40 golems among 600 chests with items coming in all the time took 0.7 ms
-of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
+Minecraft 26.4.1 and the server load were tried with 0.1.3 and not again since: 40 golems among 600 chests with items
+coming in all the time took 0.7 ms of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
 
 Not tested: sounds, long play, taking the mod out of a world, other mods beside it apart from Lithium, and proxy
 servers.

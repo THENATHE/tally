@@ -34,8 +34,19 @@ def send(function, code):
         time.sleep(0.08)
 
 
+def keycode(keysym):
+    return x11.XKeysymToKeycode(display, x11.XStringToKeysym(keysym.encode()))
+
+
 def press(keysym):
-    send(xtst.XTestFakeKeyEvent, x11.XKeysymToKeycode(display, x11.XStringToKeysym(keysym.encode())))
+    send(xtst.XTestFakeKeyEvent, keycode(keysym))
+
+
+def press_underscore():
+    xtst.XTestFakeKeyEvent(display, keycode("Shift_L"), 1, 0)
+    press("minus")
+    xtst.XTestFakeKeyEvent(display, keycode("Shift_L"), 0, 0)
+    x11.XFlush(display)
 
 
 for action in actions:
@@ -45,5 +56,8 @@ for action in actions:
         press(action[4:])
     elif action.startswith("type:"):
         for character in action[5:]:
-            press("space" if character == " " else character)
+            if character == "_":
+                press_underscore()
+            else:
+                press("space" if character == " " else character)
     time.sleep(0.3)
