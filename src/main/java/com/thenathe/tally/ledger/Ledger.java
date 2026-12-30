@@ -17,6 +17,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 /**
  * What a copper ledger says: a list of items that golems bring to the chest it lies in.
@@ -106,13 +107,23 @@ public record Ledger(List<String> items, String rule) {
         return ledger;
     }
 
-    /** The same ledger with nothing on its list, or an empty stack if there is nothing to clear. */
+    /**
+     * The same ledger with nothing on its list and no enchantments, or an empty stack if there is nothing to clear.
+     *
+     * <p>An anvil puts the enchantments of another book on a ledger, as on any enchanted book. The grindstone pays
+     * experience for what its input carries, so they have to come off with the list, or it would pay every time.
+     */
     public static ItemStack cleared(ItemStack stack) {
-        if (read(stack).items().isEmpty()) {
+        boolean enchanted = !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
+        if (read(stack).items().isEmpty() && !enchanted) {
             return ItemStack.EMPTY;
         }
         ItemStack cleared = stack.copyWithCount(1);
         write(cleared, List.of());
+        if (enchanted) {
+            cleared.set(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+            cleared.set(DataComponents.REPAIR_COST, 0);
+        }
         return cleared;
     }
 

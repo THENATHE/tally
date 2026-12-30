@@ -203,6 +203,11 @@ doesn't stack, no recipe takes it and no villager buys it. The others were worse
   gone, which would be free items.
 - Writable and written books open their own screens on the client, and using a knowledge book uses it up.
 
+Two things do act on it, and neither costs anything. A chiseled bookshelf takes it, and gives it back. An anvil puts the
+enchantments of another enchanted book on it, as on any enchanted book, and without that the anvil wouldn't rename it
+either. The grindstone pays experience for the enchantments of what goes in, so `Ledger.cleared` takes them off with the
+list. Left on, every clearing would pay for them again.
+
 An entry is a kind of item, like everything chests are matched by (`StackKey.sortingItem`): one potion stands for all.
 Ids stay on the list when their mod is gone, and `/tally info` names them.
 

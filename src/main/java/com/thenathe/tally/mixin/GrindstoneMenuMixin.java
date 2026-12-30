@@ -16,6 +16,7 @@ abstract class GrindstoneMenuMixin {
             return result;
         }
         ItemStack only = input.isEmpty() ? additional : input;
-        return Ledger.is(only) ? Ledger.cleared(only) : result;
+        // The game gives nothing for a stack of several either, and taking the result empties the slot whatever it held.
+        return Ledger.is(only) && only.getCount() == 1 ? Ledger.cleared(only) : result;
     }
 }

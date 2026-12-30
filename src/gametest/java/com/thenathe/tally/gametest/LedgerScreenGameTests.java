@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.function.BiConsumer;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.HashedStack;
 import net.minecraft.network.protocol.game.ClientboundContainerSetSlotPacket;
@@ -24,6 +26,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.GrindstoneMenu;
@@ -32,6 +35,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -306,5 +311,64 @@ public class LedgerScreenGameTests {
             player.containerMenu = player.inventoryMenu;
             helper.succeed();
         });
+    }
+
+    @GameTest(environment = "tally:ledger_anvil")
+    public void anAnvilNamesALedgerAndTheGrindstoneTakesEnchantmentsOffAgain(GameTestHelper helper) {
+        withPlayer(helper, (yard, player) -> {
+            BlockPos block = yard.at(5, 0, 5);
+            yard.level.setBlockAndUpdate(block, Blocks.ANVIL.defaultBlockState());
+            player.giveExperienceLevels(30);
+            AnvilMenu anvil = new AnvilMenu(1, player.getInventory(), ContainerLevelAccess.create(yard.level, block));
+            player.containerMenu = anvil;
+            anvil.getSlot(0).set(TestLedgers.listing(Items.DIRT));
+            anvil.setItemName("#spruce -#logs");
+            click(player, AnvilMenu.RESULT_SLOT, LEFT, ContainerInput.PICKUP);
+            ItemStack named = anvil.getCarried();
+            helper.assertTrue(Ledger.is(named), "the anvil gives " + named);
+            helper.assertValueEqual(Ledger.read(named), new Ledger(List.of("minecraft:dirt"), "#spruce -#logs"), "ledger named on the anvil");
+            BlockPos chest = yard.chest(8, 0, 5, named.copy());
+            helper.assertTrue(yard.index().at(chest).accepts(Items.SPRUCE_PLANKS), "the name from the anvil is no rule");
+            helper.assertFalse(yard.index().at(chest).accepts(Items.SPRUCE_LOG), "what the name leaves out goes in");
+
+            // The game lets any enchanted book take up another one's enchantments, and a ledger is one.
+            ItemStack sharpness = new ItemStack(Items.ENCHANTED_BOOK);
+            ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            enchantments.set(yard.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 5);
+            sharpness.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
+            anvil.setCarried(ItemStack.EMPTY);
+            anvil.getSlot(0).set(named);
+            anvil.getSlot(1).set(sharpness);
+            click(player, AnvilMenu.RESULT_SLOT, LEFT, ContainerInput.PICKUP);
+            ItemStack enchanted = anvil.getCarried();
+            helper.assertTrue(Ledger.is(enchanted) && isEnchanted(enchanted), "the anvil no longer enchants a ledger: " + enchanted);
+            anvil.setCarried(ItemStack.EMPTY);
+
+            yard.level.setBlockAndUpdate(block, Blocks.GRINDSTONE.defaultBlockState());
+            GrindstoneMenu grindstone = new GrindstoneMenu(2, player.getInventory(), ContainerLevelAccess.create(yard.level, block));
+            player.containerMenu = grindstone;
+            grindstone.getSlot(0).set(enchanted);
+            click(player, 2, LEFT, ContainerInput.PICKUP);
+            ItemStack ground = grindstone.getCarried();
+            helper.assertTrue(Ledger.is(ground) && listOf(ground).isEmpty(), "the grindstone gives " + ground);
+            helper.assertFalse(isEnchanted(ground), "the enchantment is still there, to be paid for again");
+            helper.assertValueEqual(Ledger.read(ground).rule(), "#spruce -#logs", "name");
+            grindstone.setCarried(ItemStack.EMPTY);
+            grindstone.getSlot(0).set(ground);
+            helper.assertTrue(grindstone.getSlot(2).getItem().isEmpty(), "there is something left to grind off");
+
+            ItemStack onlyEnchanted = Ledger.blank();
+            onlyEnchanted.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
+            grindstone.getSlot(0).set(onlyEnchanted);
+            ItemStack plain = grindstone.getSlot(2).getItem();
+            helper.assertTrue(Ledger.is(plain) && !isEnchanted(plain), "an enchanted ledger without a list becomes " + plain);
+            grindstone.getSlot(0).set(ItemStack.EMPTY);
+            player.containerMenu = player.inventoryMenu;
+            helper.succeed();
+        });
+    }
+
+    private static boolean isEnchanted(ItemStack stack) {
+        return !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty();
     }
 }

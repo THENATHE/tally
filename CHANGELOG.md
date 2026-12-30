@@ -9,7 +9,8 @@
   you click come off it; nothing is used up. With the ledger on the cursor, left-clicking an item adds or removes it.
 - Items that aren't listed behave as before: a chest with only a ledger still takes more of what it holds.
 - A ledger whose name starts with `#`, given on an anvil, counts as a sign: `#spruce`, `#iron -#armor`.
-- A grindstone clears the list, and a crafting grid turns the ledger back into a book.
+- A grindstone clears the list, and a crafting grid turns the ledger back into a book. Enchantments that an anvil put on
+  a ledger come off in the grindstone too.
 - Golems never carry ledgers off, out of copper chests neither.
 - `/tally info` says what the ledgers in a chest add, and the sign helper counts them in.
 - Settings `ledgers`, `ledgerSize` and `ledgerQuickAdd`. Existing files aren't touched; without them the defaults apply.
