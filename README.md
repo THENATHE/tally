@@ -523,6 +523,8 @@ Good to know:
 - In an ender chest or an opened shulker box a right-click picks the ledger up. A ledger in a shulker box in a chest
   doesn't count for that chest.
 - With Vanilla+ Features on the server, opening shulker boxes and ledgers from the inventory work side by side.
+- To the game a ledger is an enchanted book: a chiseled bookshelf takes it, and an anvil can put another book's
+  enchantments on it. They do nothing there, and a grindstone takes them off again.
 - Without Tally a ledger is a book that does nothing, and its list stays on it.
 
 The idea is from [Copper Ledgers](https://modrinth.com/mod/copper_ledgers) by dmendio. No code or art was taken from it,
@@ -551,7 +553,8 @@ edited as usual.
 For operators:
 
 - `/tally info`: what the golems know about the chest you are looking at, what its signs mean and its ledgers add, how
-  many golems are in range, and why they leave it alone if they do.
+  many golems are in range, and why they leave it alone if they do. For a ledger in a copper chest it says that it
+  does nothing there.
 - `/tally groups`: all groups for signs. With a name behind it, what is in that group or item tag, or in a name made of
   two such as `iron_tools`. `/tally groups m:copper` shows the tag.
 - `/tally reload`: reads `config/tally.json` again. `/reload` does too.
@@ -618,7 +621,8 @@ alias of the same name changes one:
 - If a golem holds something that no longer has a place to go, it brings it back to a copper chest.
 - The higher speed applies to every copper golem while Tally is on, and is never saved with it.
 - Chests in chunks that aren't loaded aren't part of the memory.
-- With `enabled` or `ledgers` off, a ledger is a book like any other to golems. Its list stays on it.
+- With `ledgers` off, golems neither read ledgers nor carry them. With `enabled` off they are the game's own golems, to
+  which a ledger is a book like any other. Its list stays on it either way.
 
 ## How it behaves (not an issue)
 
@@ -636,22 +640,22 @@ alias of the same name changes one:
 
 Version 1.1.0+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
-- 108 unit tests of the rule language, groups, ledgers, the order of chests, settings and sign colours;
-- 79 game tests with real golems, chests, signs and ledgers, one of which sends every kind of click to every slot of a
-  ledger's screen without an item moving;
+- 109 unit tests of the rule language, groups, ledgers, the order of chests, settings and sign colours;
+- 80 game tests with real golems, chests, signs and ledgers, also with Lithium 0.27.1 and on Minecraft 26.4.1. One
+  sends every kind of click to every slot of a ledger's screen without an item moving, another names a ledger at an
+  anvil, enchants it and grinds it clean;
 - an unmodded client on a dedicated server: crafting, filling, using and clearing ledgers, also beside Vanilla+
   Features 1.3.3;
-- scripted clients with Tally on that server (12 checks) and in single player (5 checks);
+- scripted clients with Tally on that server (12 checks) and in single player (5 checks). These client runs were made
+  before the last three fixes and not repeated;
 - a world with ledgers opened without Tally and again with it: nothing lost;
 - a settings file from before 1.1.0: not changed.
-
-Lithium 0.27.1 and Minecraft 26.4.1 were tested with 1.0.0 and not again since.
 
 The server load was measured with 0.1.3 and not again since: 40 golems among 600 chests with items coming in all the
 time took 0.7 ms of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
 
-Not tested: sounds, long play, naming a ledger at a real anvil (a game test does it), other mods beside it apart from
-Lithium and Vanilla+ Features, and proxy servers.
+Not tested: sounds, long play, naming a ledger at an anvil by hand (a game test does it with a client's packets), other
+mods beside it apart from Lithium and Vanilla+ Features, and proxy servers.
 
 ## Building from source
 
