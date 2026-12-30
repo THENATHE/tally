@@ -14,6 +14,7 @@ public final class TallyClient implements ClientModInitializer {
     public void onInitializeClient() {
         ClientPlayNetworking.registerGlobalReceiver(HelperNetworking.SettingsPayload.TYPE, (payload, context) -> ServerRules.received(payload));
         ClientPlayNetworking.registerGlobalReceiver(HelperNetworking.NearbyRules.TYPE, (payload, context) -> SignHelper.nearbyRulesReceived(payload));
+        ClientPlayNetworking.registerGlobalReceiver(HelperNetworking.LedgerLines.TYPE, (payload, context) -> SignHelper.ledgerLinesReceived(payload));
         ClientPlayConnectionEvents.DISCONNECT.register((listener, client) -> client.execute(ServerRules::forget));
         CommonLifecycleEvents.TAGS_LOADED.register((registries, client) -> {
             if (client) {

@@ -9,6 +9,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import com.google.gson.reflect.TypeToken;
+import com.thenathe.tally.ledger.Ledger;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -39,7 +40,8 @@ public final class TallyConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final String FILE_NAME = "tally.json";
     private static final String DEFAULT_ALIASES = "/tally/default-aliases.json";
-    private static TallyConfig current;
+    /** Volatile since the first to ask can be one of the threads that load data packs. */
+    private static volatile TallyConfig current;
 
     /** Which barrels golems put things into. */
     public enum Barrels {
@@ -75,16 +77,33 @@ public final class TallyConfig {
     public String workingColorOnDarkWood = "#5CFF5C";
     public String notUnderstoodColorOnDarkWood = "#FF7A6B";
 
+    /** Whether copper ledgers count, open and can be crafted. */
+    public boolean ledgers = true;
+    /** The most items one ledger can list. */
+    public int ledgerSize = Ledger.MAX_ITEMS;
+    /** Whether a ledger on the cursor takes up the items it is clicked on. */
+    public boolean ledgerQuickAdd = true;
+
     /** Words a rule may contain without them meaning anything. */
     public List<String> ignoredWords = new ArrayList<>(List.of("all", "any", "the", "other", "stuff", "things", "misc"));
     /** Extra words and the rules they stand for. */
     public Map<String, List<String>> aliases = defaultAliases();
 
     public static TallyConfig get() {
+        TallyConfig settings = current;
+        return settings != null ? settings : loadOnce();
+    }
+
+    private static synchronized TallyConfig loadOnce() {
         if (current == null) {
             current = load();
         }
         return current;
+    }
+
+    /** Has the file read again for the next world. Its data packs load before its server starts. */
+    public static void forget() {
+        current = null;
     }
 
     /** Uses {@code settings} without touching the file, for tests. */
@@ -234,6 +253,7 @@ public final class TallyConfig {
         settleTicks = (int) inRange("settleTicks", settleTicks, 0, 1200);
         interactionTicks = (int) inRange("interactionTicks", interactionTicks, 10, 60);
         speedMultiplier = Double.isNaN(speedMultiplier) ? 1.0 : inRange("speedMultiplier", speedMultiplier, 0.5, 4.0);
+        ledgerSize = (int) inRange("ledgerSize", ledgerSize, 1, Ledger.MAX_ITEMS);
         barrels = barrels == null ? Barrels.SIGNED : barrels;
         TallyConfig defaults = new TallyConfig();
         workingColor = validColor(workingColor, defaults.workingColor);

@@ -5,6 +5,8 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.ledger.Ledger;
+import com.thenathe.tally.ledger.LedgerText;
 import com.thenathe.tally.rules.ChestRule;
 import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.LineStatus;
@@ -15,6 +17,7 @@ import com.thenathe.tally.storage.StorageIndex;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandPermissionLevels;
@@ -131,6 +134,9 @@ public final class TallyCommand {
             return Command.SINGLE_SUCCESS;
         }
         source.sendSuccess(() -> describe(storage), false);
+        if (storage.isDestination() && !storage.ledgers().isEmpty()) {
+            source.sendSuccess(() -> describeLedgers(storage.ledgers()), false);
+        }
         source.sendSuccess(() -> Component.literal(count(storage.stacks().size(), "kind") + " of items inside, "
                 + count(storage.emptySlots(), "empty slot") + ", " + count(golemsInRange(player, storage), "golem") + " in range."), false);
         return Command.SINGLE_SUCCESS;
@@ -150,15 +156,39 @@ public final class TallyCommand {
         ChestRule<Item> rule = storage.rule();
         if (rule == null) {
             return Component.literal(storage.isBarrel() && TallyConfig.get().barrels != TallyConfig.Barrels.ALL
-                    ? "A barrel without a rule sign: golems leave it alone."
+                    ? "A barrel without a rule: golems leave it alone."
                     : "No rule: takes items it already holds, or anything while it's empty.");
         }
         MutableComponent text = Component.literal(rule.isDump() ? "A dump, accepts: " : "Accepts " + rule.accepted().size() + " items: ").append(RuleSummary.describe(rule, NAMES_SHOWN));
+        if (!storage.takesOnlyByRule()) {
+            text.append(", and more of what it already holds");
+        }
+        Set<String> listed = storage.ledgers().stream().flatMap(ledger -> ledger.listLines().stream()).collect(Collectors.toSet());
         List<LineStatus> statuses = rule.statuses();
         for (int line = 0; line < statuses.size(); line++) {
-            if (statuses.get(line) == LineStatus.NOT_UNDERSTOOD) {
+            if (statuses.get(line) == LineStatus.NOT_UNDERSTOOD && !listed.contains(rule.lines().get(line))) {
                 text.append(Component.literal("\nNot understood: \"" + rule.lines().get(line) + "\""));
             }
+        }
+        return text;
+    }
+
+    private static Component describeLedgers(List<Ledger> ledgers) {
+        List<String> items = ledgers.stream().flatMap(ledger -> ledger.items().stream()).distinct().toList();
+        MutableComponent text = Component.literal(count(ledgers.size(), "ledger") + " inside: ");
+        if (!TallyConfig.get().ledgers) {
+            return text.append("golems pay no attention, as \"ledgers\" is false in config/tally.json.");
+        }
+        text.append(items.isEmpty() ? Component.literal("nothing listed") : LedgerText.summary(items, NAMES_SHOWN));
+        for (Ledger ledger : ledgers) {
+            if (!ledger.rule().isEmpty()) {
+                boolean understood = Tally.rules().rule(ledger.ruleLines()).isRule();
+                text.append(understood ? "\nThe name of a ledger counts like a sign: " : "\nThe name of a ledger isn't understood: ").append(ledger.rule());
+            }
+        }
+        List<String> gone = items.stream().filter(id -> Ledger.itemOf(id) == null).toList();
+        if (!gone.isEmpty()) {
+            text.append("\nListed, but not in this game: " + String.join(", ", gone));
         }
         return text;
     }

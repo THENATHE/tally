@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Where an item goes, best first:
  * <ol>
- *   <li>a chest whose sign names exactly this item;</li>
+ *   <li>a chest whose sign names exactly this item, or with a ledger that lists it;</li>
  *   <li>a chest without a rule that already holds the item, as in vanilla;</li>
  *   <li>the other signed chests, the most specific rule first, down to dumps and then the catch-all;</li>
  *   <li>an empty chest without a rule, as in vanilla.</li>

@@ -3,6 +3,7 @@ package com.thenathe.tally.network;
 import com.google.gson.Gson;
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.ledger.Ledger;
 import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.RuleCompiler;
 import com.thenathe.tally.storage.Storage;
@@ -12,6 +13,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -96,12 +98,27 @@ public final class HelperNetworking {
         }
     }
 
+    /** What the ledgers in the sign's own chest add to it, as lines of a sign. Not sent if there are none. */
+    public record LedgerLines(BlockPos sign, List<String> lines) implements CustomPacketPayload {
+        public static final Type<LedgerLines> TYPE = new Type<>(Tally.id("ledger_lines"));
+        static final StreamCodec<RegistryFriendlyByteBuf, LedgerLines> CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, LedgerLines::sign,
+                ByteBufCodecs.stringUtf8(RuleCompiler.MAX_LINE_LENGTH).apply(ByteBufCodecs.list(MAX_LINES_PER_CHEST)), LedgerLines::lines,
+                LedgerLines::new);
+
+        @Override
+        public Type<LedgerLines> type() {
+            return TYPE;
+        }
+    }
+
     private HelperNetworking() {
     }
 
     public static void register() {
         PayloadTypeRegistry.clientboundPlay().register(SettingsPayload.TYPE, SettingsPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(NearbyRules.TYPE, NearbyRules.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(LedgerLines.TYPE, LedgerLines.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(NearbyRequest.TYPE, NearbyRequest.CODEC);
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> sendSettings(handler.player));
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> LAST_REQUEST.remove(handler.player.getUUID()));
@@ -140,7 +157,25 @@ public final class HelperNetworking {
         LAST_REQUEST.put(player.getUUID(), now);
         if (level.getBlockEntity(signPos) instanceof SignBlockEntity sign) {
             ServerPlayNetworking.send(player, new NearbyRules(signPos, nearbyRules(level, sign)));
+            List<String> ledgerLines = ledgerLines(Tally.index(level).destinationOf(sign));
+            if (!ledgerLines.isEmpty() && ServerPlayNetworking.canSend(player, LedgerLines.TYPE)) {
+                ServerPlayNetworking.send(player, new LedgerLines(signPos, ledgerLines));
+            }
         }
+    }
+
+    private static List<String> ledgerLines(Storage chest) {
+        if (chest == null || !TallyConfig.get().ledgers) {
+            return List.of();
+        }
+        return chest.ledgers().stream()
+                .flatMap(ledger -> Stream.concat(namedRule(ledger), ledger.listLines().stream()))
+                .limit(MAX_LINES_PER_CHEST)
+                .toList();
+    }
+
+    private static Stream<String> namedRule(Ledger ledger) {
+        return Tally.rules().rule(ledger.ruleLines()).isRule() ? ledger.ruleLines().stream() : Stream.empty();
     }
 
     private static List<List<String>> nearbyRules(ServerLevel level, SignBlockEntity sign) {

@@ -1,6 +1,7 @@
 package com.thenathe.tally.golem;
 
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.ledger.Ledger;
 import com.thenathe.tally.planning.DestinationOption;
 import com.thenathe.tally.planning.DestinationRanking;
 import com.thenathe.tally.rules.Specificity;
@@ -99,7 +100,8 @@ final class HaulPlanner {
     /** Where to bring what the golem already holds; back into a copper chest if nothing else takes it, or null. */
     Haul planDelivery(ItemStack held) {
         StackKey stack = StackKey.of(held);
-        DestinationOption<Storage> destination = bestDestination(stack, held.getMaxStackSize(), golem.blockPosition());
+        // Golems never take a ledger. One that was put in its hand goes to a copper chest, where it says nothing.
+        DestinationOption<Storage> destination = Ledger.is(held) ? null : bestDestination(stack, held.getMaxStackSize(), golem.blockPosition());
         if (destination != null) {
             return new Haul(null, stack, held.getCount(), destination.storage().pos(), false);
         }
@@ -145,18 +147,18 @@ final class HaulPlanner {
             if (!takesItems(storage)) {
                 continue;
             }
-            boolean signed = storage.rule() != null;
             Specificity match = storage.match(item);
-            if (signed && match == null) {
+            boolean asked = match != null;
+            if (!asked && storage.takesOnlyByRule()) {
                 continue;
             }
             boolean holds = storage.holds(item) || claims.isComing(storage, item, self);
             boolean empty = storage.isEmpty() && !claims.isAnythingComing(storage, self);
-            if (!signed && !holds && !empty) {
+            if (!asked && !holds && !empty) {
                 // Most chests of a hall, for most items; working out room and distance would be wasted on them.
                 continue;
             }
-            options.add(new DestinationOption<>(storage, signed, match, holds, empty, room(storage, stack, maxStackSize), distance(storage, from)));
+            options.add(new DestinationOption<>(storage, asked, match, holds, empty, room(storage, stack, maxStackSize), distance(storage, from)));
         }
         return DestinationRanking.rank(options, Comparator.comparing(Storage::pos));
     }

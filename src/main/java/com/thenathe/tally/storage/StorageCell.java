@@ -55,6 +55,12 @@ final class StorageCell {
         otherHalf = isDouble ? ChestBlock.getConnectedBlockPos(pos, state) : null;
     }
 
+    /** What ledgers say depends on the settings, like signs. Reading the chest again counts that work toward a tick's budget. */
+    void rulesChanged() {
+        readState();
+        stale |= !contents.ledgers.isEmpty();
+    }
+
     void contentsChanged(long gameTime, int settleTicks) {
         stale = true;
         if (gameTime - lastChange >= settleTicks) {

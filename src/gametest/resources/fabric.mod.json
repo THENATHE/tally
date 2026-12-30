@@ -14,6 +14,8 @@
             "com.thenathe.tally.gametest.MishapGameTests",
             "com.thenathe.tally.gametest.PaceGameTests",
             "com.thenathe.tally.gametest.RobustnessGameTests",
+            "com.thenathe.tally.gametest.LedgerSortingGameTests",
+            "com.thenathe.tally.gametest.LedgerScreenGameTests",
             "com.thenathe.tally.golem.TransferGameTests",
             "com.thenathe.tally.storage.SignEntryGameTests"
         ]

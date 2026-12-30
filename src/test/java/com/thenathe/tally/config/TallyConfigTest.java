@@ -52,6 +52,16 @@ class TallyConfigTest {
         assertEquals(2.0, read.speedMultiplier);
         assertTrue(read.signColors);
         assertFalse(read.aliases.isEmpty());
+        assertTrue(read.ledgers);
+        assertTrue(read.ledgerQuickAdd);
+        assertEquals(54, read.ledgerSize);
+    }
+
+    @Test
+    void aLedgerNeverHasMoreEntriesThanItsScreenHasSlots() {
+        assertEquals(54, TallyConfig.fromJson("{\"ledgerSize\": 500}").ledgerSize);
+        assertEquals(1, TallyConfig.fromJson("{\"ledgerSize\": 0}").ledgerSize);
+        assertEquals(9, TallyConfig.fromJson("{\"ledgerSize\": 9}").ledgerSize);
     }
 
     @Test

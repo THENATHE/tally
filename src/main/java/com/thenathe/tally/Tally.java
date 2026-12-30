@@ -4,6 +4,8 @@ import com.thenathe.tally.command.TallyCommand;
 import com.thenathe.tally.config.TallyConfig;
 import com.thenathe.tally.golem.GolemSpeed;
 import com.thenathe.tally.golem.SortingBehavior;
+import com.thenathe.tally.ledger.LedgerClicks;
+import com.thenathe.tally.ledger.LedgersCondition;
 import com.thenathe.tally.network.HelperNetworking;
 import com.thenathe.tally.rules.Groups;
 import com.thenathe.tally.rules.RuleBook;
@@ -86,15 +88,18 @@ public final class Tally implements ModInitializer {
         });
         // Sorting every item by its words takes a moment, which nobody notices now, and mistakes in the aliases show at once.
         ServerLifecycleEvents.SERVER_STARTED.register(server -> rules());
+        // The recipes ask the settings whether there are ledgers, so those have to be read first.
+        ServerLifecycleEvents.START_DATA_PACK_RELOAD.register((server, resources) -> reload(server));
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, success) -> {
             if (success) {
-                reload(server);
+                rulesChanged(server);
             }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             INDEXES.clear();
             HelperNetworking.forgetRequests();
             rules = null;
+            TallyConfig.forget();
         });
 
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> updateIndex(level, index -> index.chunkLoaded(chunk)));
@@ -111,6 +116,8 @@ public final class Tally implements ModInitializer {
 
         CommandRegistrationCallback.EVENT.register((dispatcher, registries, environment) -> TallyCommand.register(dispatcher));
         HelperNetworking.register();
+        LedgersCondition.register();
+        LedgerClicks.register();
         LOGGER.info("Tally is ready.");
     }
 

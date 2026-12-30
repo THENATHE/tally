@@ -1,0 +1,19 @@
+{
+  "fabric:load_conditions": [
+    {
+      "condition": "tally:ledgers"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "fabric:type": "fabric:custom_data",
+      "base": "minecraft:enchanted_book",
+      "nbt": {
+        "tally:ledger": {}
+      }
+    }
+  ],
+  "result": "minecraft:book"
+}

@@ -5,7 +5,11 @@
     "compatibilityLevel": "JAVA_25",
     "mixins": [
         "BlockEntityMixin",
+        "ContainerClickMixin",
         "CopperGolemAiMixin",
+        "GrindstoneInputMixin",
+        "GrindstoneMenuMixin",
+        "ServerGamePacketListenerMixin",
         "SignBlockEntityMixin"
     ],
     "injectors": {

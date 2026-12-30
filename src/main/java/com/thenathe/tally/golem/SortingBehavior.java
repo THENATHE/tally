@@ -397,10 +397,7 @@ public final class SortingBehavior extends TransportItemsBetweenContainers {
         if (haul.returning()) {
             return destination.isSource();
         }
-        boolean accepted = destination.rule() == null
-                ? destination.isEmpty() || destination.holds(haul.stack().sortingItem())
-                : destination.match(haul.stack().sortingItem()) != null;
-        return accepted && index.claims().room(destination, haul.stack(), haul.stack().maxStackSize(), golem.getUUID()) > 0;
+        return destination.accepts(haul.stack().sortingItem()) && index.claims().room(destination, haul.stack(), haul.stack().maxStackSize(), golem.getUUID()) > 0;
     }
 
     /** Somebody else has the chest open: players are left alone, and golems take turns. */

@@ -1,8 +1,10 @@
 package com.thenathe.tally.storage;
 
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.ledger.Ledger;
 import com.thenathe.tally.rules.ChestRule;
 import com.thenathe.tally.rules.Specificity;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -15,19 +17,24 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A chest as golems see it: both halves of a double chest together, with its sign rule. A short-lived view of the
- * index; planning makes new ones each time.
+ * A chest as golems see it: both halves of a double chest together, with the rule its signs and ledgers make. A
+ * short-lived view of the index; planning makes new ones each time.
  */
 public final class Storage {
     private final StorageCell first;
     private final StorageCell second;
     private final ChestRule<Item> rule;
+    private final boolean closedToOthers;
 
-    /** @param second the other half of a double chest, or null */
-    Storage(StorageCell first, StorageCell second, ChestRule<Item> rule) {
+    /**
+     * @param second         the other half of a double chest, or null
+     * @param closedToOthers whether the rule keeps out what it doesn't ask for. A sign's does, a ledger's list doesn't
+     */
+    Storage(StorageCell first, StorageCell second, ChestRule<Item> rule, boolean closedToOthers) {
         this.first = first;
         this.second = second;
         this.rule = rule;
+        this.closedToOthers = closedToOthers;
     }
 
     /** The block that stands for the whole chest; the same one whichever half was asked about. */
@@ -56,7 +63,7 @@ public final class Storage {
         return isChest() || isBarrel() && TallyConfig.get().barrels != TallyConfig.Barrels.NONE;
     }
 
-    /** The signs' rule, or null when the chest has no sign that says anything golems understand. */
+    /** What signs and ledgers ask for together, or null when the chest has none that says anything golems understand. */
     public ChestRule<Item> rule() {
         return rule;
     }
@@ -65,7 +72,31 @@ public final class Storage {
         return rule == null ? null : rule.specificityOf(item);
     }
 
-    /** Every kind of stack inside, in slot order. */
+    /** Whether only what the rule asks for gets in, so that holding an item already or being empty makes no difference. */
+    public boolean takesOnlyByRule() {
+        return closedToOthers || isBarrel() && TallyConfig.get().barrels != TallyConfig.Barrels.ALL;
+    }
+
+    public boolean accepts(Item item) {
+        return match(item) != null || !takesOnlyByRule() && (isEmpty() || holds(item));
+    }
+
+    /** The ledgers inside, whether or not the settings let them count. */
+    public List<Ledger> ledgers() {
+        return ledgersIn(first, second);
+    }
+
+    static List<Ledger> ledgersIn(StorageCell first, StorageCell second) {
+        List<Ledger> ledgers = first.contents().ledgers;
+        if (second == null || second.contents().ledgers.isEmpty()) {
+            return ledgers;
+        }
+        List<Ledger> both = new ArrayList<>(ledgers);
+        both.addAll(second.contents().ledgers);
+        return both;
+    }
+
+    /** Every kind of stack inside, in slot order, without ledgers. */
     public Set<StackKey> stacks() {
         if (second == null) {
             return first.contents().amounts.keySet();
@@ -80,7 +111,7 @@ public final class Storage {
     }
 
     public boolean isEmpty() {
-        return first.contents().amounts.isEmpty() && (second == null || second.contents().amounts.isEmpty());
+        return first.contents().isEmpty() && (second == null || second.contents().isEmpty());
     }
 
     public int count(StackKey stack) {

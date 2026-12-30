@@ -2,6 +2,7 @@ package com.thenathe.tally.storage;
 
 import com.thenathe.tally.Tally;
 import com.thenathe.tally.config.TallyConfig;
+import com.thenathe.tally.ledger.Ledger;
 import com.thenathe.tally.rules.ChestRule;
 import com.thenathe.tally.rules.LineStatus;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
@@ -40,6 +41,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 public final class StorageIndex {
     /** Chests read again in one tick, over all golems. */
     private static final int REFRESHES_PER_TICK = 256;
+    /** What a ledger adds to that: a full one takes about as long to read as this many chests. */
+    private static final int REFRESHES_PER_LEDGER = 4;
     /** How much sign text is made into rules in one tick, by {@link SignEntry#readingCost()}: 64 ordinary signs. */
     private static final int SIGN_READING_PER_TICK = 64;
     private static final int SIGNS_RESTYLED_PER_TICK = 64;
@@ -181,7 +184,7 @@ public final class StorageIndex {
         revision++;
         for (ChunkEntries entries : chunks.values()) {
             entries.revision = revision;
-            entries.cells.values().forEach(StorageCell::readState);
+            entries.cells.values().forEach(StorageCell::rulesChanged);
             for (SignEntry sign : entries.signs.values()) {
                 if (sign.shown != null && !sign.shown.equals(SignLines.PLAIN)) {
                     sign.shown = SignLines.OUTDATED;
@@ -357,14 +360,49 @@ public final class StorageIndex {
             return null;
         }
         boolean cellFirst = other == null || cell.pos.compareTo(other.pos) < 0;
-        ChestRule<Item> rule = ruleFor(cell, other);
-        return cellFirst ? new Storage(cell, other, rule) : new Storage(other, cell, rule);
+        return cellFirst ? withRule(cell, other) : withRule(other, cell);
+    }
+
+    /**
+     * Signs and ledgers make one statement, and a ledger is read as if its list were written on a sign. The one
+     * difference: a chest with nothing but lists goes on taking what it holds, like a chest without a sign. A ledger
+     * whose name is a rule is as good as a sign.
+     */
+    private Storage withRule(StorageCell first, StorageCell second) {
+        ChestRule<Item> signs = ruleOfSigns(first, second);
+        List<Ledger> ledgers = TallyConfig.get().ledgers ? Storage.ledgersIn(first, second) : List.of();
+        if (ledgers.isEmpty()) {
+            return new Storage(first, second, signs, signs != null);
+        }
+        List<String> names = new ArrayList<>();
+        List<String> lists = new ArrayList<>();
+        for (Ledger ledger : ledgers) {
+            // As with a label on a sign, a name that isn't understood must not count as a line.
+            if (!ledger.rule().isEmpty() && Tally.rules().rule(ledger.ruleLines()).isRule()) {
+                names.addAll(ledger.ruleLines());
+            }
+            lists.addAll(ledger.listLines());
+        }
+        ChestRule<Item> written = together(signs, names);
+        ChestRule<Item> all = together(written, lists);
+        // Of a list of nothing but items whose mod is gone, no rule is left.
+        return new Storage(first, second, all != null && all.isRule() ? all : null, written != null);
+    }
+
+    private static ChestRule<Item> together(ChestRule<Item> rule, List<String> more) {
+        if (more.isEmpty()) {
+            return rule;
+        }
+        List<String> lines = new ArrayList<>(rule == null ? List.of() : rule.lines());
+        lines.addAll(more);
+        return Tally.rules().rule(lines);
     }
 
     private void refreshIfStale(StorageCell cell) {
         if (cell.isStale()) {
             cell.refresh();
-            refreshesLeft--;
+            // A chest with ledgers takes longer, since their lists become rules.
+            refreshesLeft -= 1 + cell.contents().ledgers.size() * REFRESHES_PER_LEDGER;
             totalRefreshes++;
         }
     }
@@ -382,7 +420,8 @@ public final class StorageIndex {
         return true;
     }
 
-    private ChestRule<Item> ruleFor(StorageCell cell, StorageCell other) {
+    /** @param other the other half of a double chest, or null */
+    private ChestRule<Item> ruleOfSigns(StorageCell cell, StorageCell other) {
         if (!TallyConfig.get().signRules) {
             return null;
         }

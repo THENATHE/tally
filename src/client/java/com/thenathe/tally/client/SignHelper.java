@@ -34,6 +34,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.SignBlockEntity;
 import net.minecraft.world.level.block.entity.SignText;
@@ -54,6 +55,8 @@ final class SignHelper {
     private static final int SUGGESTIONS = 8;
     private static final int NAMES_SHOWN = 4;
     private static final int CHEAT_SHEET_LINES = 14;
+    /** Of the other chest's rule, which with a ledger in it can be dozens of items. */
+    private static final int RULE_LENGTH_SHOWN = 120;
 
     private static final int TITLE_COLOR = 0xFFFFFFFF;
     private static final int TEXT_COLOR = 0xFFC8C8C8;
@@ -86,6 +89,7 @@ final class SignHelper {
     private final Font font;
     private boolean cheatSheet;
     private List<List<String>> nearby = List.of();
+    private List<String> ledgers = List.of();
 
     private List<String> previewedText = List.of();
     private EditBox previewedLine;
@@ -131,6 +135,13 @@ final class SignHelper {
     static void nearbyRulesReceived(HelperNetworking.NearbyRules payload) {
         if (active != null && active.sign.getBlockPos().equals(payload.sign())) {
             active.nearby = payload.chests();
+            active.previewedLine = null;
+        }
+    }
+
+    static void ledgerLinesReceived(HelperNetworking.LedgerLines payload) {
+        if (active != null && active.sign.getBlockPos().equals(payload.sign())) {
+            active.ledgers = payload.lines();
             active.previewedLine = null;
         }
     }
@@ -215,7 +226,7 @@ final class SignHelper {
         return ServerRules.rules().compiler().matches(line).stream().anyMatch(item -> alone.specificityOf(item) == null);
     }
 
-    /** Both sides of this sign, one of them as it is being typed, and every other sign on the chest. */
+    /** Both sides of this sign, one of them as it is being typed, every other sign on the chest and the ledgers in it. */
     private List<String> allLinesOnChest(List<String> typed) {
         List<String> all = new ArrayList<>(SignTexts.plainLines(sign));
         int firstTyped = side == SignTextSlot.FRONT ? 0 : SignText.LINES;
@@ -223,6 +234,7 @@ final class SignHelper {
             all.set(firstTyped + line, typed.get(line));
         }
         all.addAll(ServerRules.linesOfOtherSigns(sign, chest));
+        all.addAll(ledgers);
         return all;
     }
 
@@ -254,7 +266,7 @@ final class SignHelper {
             }
         }
         if (lost > 0) {
-            competition = Component.translatable("tally.helper.better_nearby", lost, String.join(" / ", winner));
+            competition = Component.translatable("tally.helper.better_nearby", lost, StringUtil.truncateStringIfNecessary(String.join(" / ", winner), RULE_LENGTH_SHOWN, true));
         }
     }
 
