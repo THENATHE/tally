@@ -136,6 +136,9 @@ public final class TallyCommand {
         source.sendSuccess(() -> describe(storage), false);
         if (storage.isDestination() && !storage.ledgers().isEmpty()) {
             source.sendSuccess(() -> describeLedgers(storage.ledgers()), false);
+        } else if (storage.isSource() && !storage.ledgers().isEmpty()) {
+            source.sendSuccess(() -> Component.literal(count(storage.ledgers().size(), "ledger")
+                    + " inside: a ledger says nothing in a copper chest, and golems leave it there."), false);
         }
         source.sendSuccess(() -> Component.literal(count(storage.stacks().size(), "kind") + " of items inside, "
                 + count(storage.emptySlots(), "empty slot") + ", " + count(golemsInRange(player, storage), "golem") + " in range."), false);

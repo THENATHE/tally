@@ -12,7 +12,8 @@
 - A grindstone clears the list, and a crafting grid turns the ledger back into a book. Enchantments that an anvil put on
   a ledger come off in the grindstone too.
 - Golems never carry ledgers off, out of copper chests neither.
-- `/tally info` says what the ledgers in a chest add, and the sign helper counts them in.
+- `/tally info` says what the ledgers in a chest add, and that they say nothing in a copper chest. The sign helper
+  counts them in.
 - Settings `ledgers`, `ledgerSize` and `ledgerQuickAdd`. Existing files aren't touched; without them the defaults apply.
 - Beside Vanilla+ Features, which has clicks of its own for shulker boxes, each mod keeps to its own items.
 

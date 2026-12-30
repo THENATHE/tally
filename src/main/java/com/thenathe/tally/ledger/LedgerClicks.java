@@ -1,5 +1,6 @@
 package com.thenathe.tally.ledger;
 
+import com.thenathe.tally.Faults;
 import com.thenathe.tally.config.TallyConfig;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.server.level.ServerPlayer;
@@ -50,7 +51,11 @@ public final class LedgerClicks {
         if (!TallyConfig.get().ledgers || !Ledger.is(held) || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
             return false;
         }
-        open(new LedgerPlace(player, player.getInventory(), held));
+        try {
+            open(new LedgerPlace(player, player.getInventory(), held));
+        } catch (RuntimeException fault) {
+            Faults.report("opening a ledger", fault);
+        }
         return true;
     }
 

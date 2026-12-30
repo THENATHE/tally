@@ -231,6 +231,8 @@ public class LedgerSortingGameTests {
             assertAnswer(helper, yard, operator, player, "1 ledger inside: Dirt, Sand, gone:thing\nListed, but not in this game: gone:thing");
             yard.open(chest).setItem(0, TestLedgers.named("#blorp"));
             assertAnswer(helper, yard, operator, player, "1 ledger inside: nothing listed\nThe name of a ledger isn't understood: #blorp");
+            yard.copperChest(5, 0, 5, TestLedgers.listing(Items.DIRT), TestLedgers.listing(Items.SAND));
+            assertAnswer(helper, yard, operator, player, "2 ledgers inside: a ledger says nothing in a copper chest, and golems leave it there.");
             helper.succeed();
         } finally {
             TestPlayers.leave(player);
