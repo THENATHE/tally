@@ -204,18 +204,55 @@ public class LedgerSortingGameTests {
         Yard yard = Yard.open(helper);
         BlockPos chest = yard.chest(5, 0, 5, stack(Items.STONE, 1), TestLedgers.listing(List.of("minecraft:dirt", "gone:thing")));
         BlockPos gone = yard.chest(8, 0, 5, TestLedgers.listing(List.of("gone:thing")));
+        BlockPos named = yard.chest(11, 0, 5, stack(Items.STONE, 1), TestLedgers.named("#spruce"));
+        BlockPos barrel = yard.container(Blocks.BARREL, 5, 0, 8, TestLedgers.listing(Items.DIRT));
         helper.assertTrue(accepts(yard, chest, Items.DIRT), "the list doesn't count");
         helper.assertTrue(yard.index().at(gone).rule() == null, "a list of nothing known is a rule");
+        helper.assertFalse(accepts(yard, gone, Items.DIRT), "a chest with a ledger is an empty one");
         TallyConfig config = TallyConfig.get();
         config.ledgers = false;
         Yard.use(helper, config);
         helper.assertFalse(accepts(yard, chest, Items.DIRT), "the list counts although ledgers are off");
         helper.assertTrue(accepts(yard, chest, Items.STONE), "the chest is no ordinary one");
+        helper.assertTrue(yard.index().at(gone).isEmpty() && accepts(yard, gone, Items.DIRT), "a chest with only a ledger isn't an empty one while ledgers are off");
+        helper.assertFalse(accepts(yard, named, Items.SPRUCE_PLANKS), "the name counts although ledgers are off");
+        helper.assertTrue(accepts(yard, named, Items.STONE), "a name closes the chest although ledgers are off");
+        helper.assertFalse(accepts(yard, barrel, Items.DIRT), "a ledger makes a barrel one with a rule although ledgers are off");
         config.ledgers = true;
         config.signRules = false;
         Yard.use(helper, config);
         helper.assertTrue(accepts(yard, chest, Items.DIRT), "the list went away with the signs");
+        helper.assertTrue(accepts(yard, named, Items.SPRUCE_PLANKS) && accepts(yard, barrel, Items.DIRT), "ledgers don't count again");
+        helper.assertValueEqual(Ledger.read(yard.open(chest).getItem(1)).items(), List.of("minecraft:dirt", "gone:thing"), "list after off and on");
         helper.succeed();
+    }
+
+    @GameTest(environment = "tally:ledger_off", maxTicks = 3000)
+    public void switchedOffLedgersChangeNothingAndStayWhereTheyAre(GameTestHelper helper) {
+        Yard yard = Yard.open(helper);
+        TallyConfig config = TallyConfig.get();
+        config.ledgers = false;
+        Yard.use(helper, config);
+        BlockPos source = yard.copperChest(3, 0, 3, TestLedgers.listing(Items.DIRT), stack(Items.IRON_INGOT, 20), stack(Items.STONE, 9));
+        BlockPos listing = yard.chest(8, 0, 3, TestLedgers.listing(Items.IRON_INGOT));
+        BlockPos holding = yard.chest(8, 0, 8, stack(Items.IRON_INGOT, 1));
+        CopperGolem golem = yard.golem(5, 6);
+        helper.onEachTick(() -> helper.assertFalse(Ledger.is(golem.getMainHandItem()), "the golem carries a ledger"));
+        helper.startSequence()
+                .thenWaitUntil(() -> {
+                    helper.assertValueEqual(yard.count(holding, Items.IRON_INGOT), 21, "iron in the chest that holds it, not in the one that lists it");
+                    helper.assertValueEqual(yard.count(listing, Items.STONE), 9, "stone in the chest with only a ledger, as in an empty one");
+                })
+                .thenIdle(200)
+                .thenExecute(() -> {
+                    helper.assertValueEqual(ledgersIn(yard, source), 1, "ledgers left in the copper chest");
+                    helper.assertValueEqual(ledgersIn(yard, listing), 1, "ledgers left in the chest");
+                    helper.assertValueEqual(Ledger.read(yard.open(listing).getItem(0)).items(), List.of("minecraft:iron_ingot"), "list while off");
+                    config.ledgers = true;
+                    Yard.use(helper, config);
+                    helper.assertTrue(accepts(yard, listing, Items.IRON_INGOT), "the list doesn't count again");
+                })
+                .thenSucceed();
     }
 
     @GameTest(environment = "tally:ledger_info")

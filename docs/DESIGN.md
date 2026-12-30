@@ -203,10 +203,11 @@ doesn't stack, no recipe takes it and no villager buys it. The others were worse
   gone, which would be free items.
 - Writable and written books open their own screens on the client, and using a knowledge book uses it up.
 
-Two things do act on it, and neither costs anything. A chiseled bookshelf takes it, and gives it back. An anvil puts the
-enchantments of another enchanted book on it, as on any enchanted book, and without that the anvil wouldn't rename it
-either. The grindstone pays experience for the enchantments of what goes in, so `Ledger.cleared` takes them off with the
-list. Left on, every clearing would pay for them again.
+A chiseled bookshelf takes it, and gives it back. An anvil would do more, since what lets it rename an enchanted book
+also lets that book take up the enchantments of another, or be used up beside something that is renamed.
+`AnvilMenuMixin` leaves no result when a ledger is in either slot and the second one isn't empty, so an anvil only
+names a ledger. The grindstone pays experience for the enchantments of what goes in. Should a ledger carry any, from a
+command or another mod, `Ledger.cleared` takes them off with the list; left on, every clearing would pay for them again.
 
 An entry is a kind of item, like everything chests are matched by (`StackKey.sortingItem`): one potion stands for all.
 Ids stay on the list when their mod is gone, and `/tally info` names them. An id longer than a line of a sign may be,
@@ -242,6 +243,14 @@ The clicks outside that screen are in `LedgerClicks`, before the game acts on th
 ledger opens it, left with a ledger on the cursor writes. Ledgers open in place only in the player's inventory and in
 blocks, since the container of another mod may be a copy where writing is lost. In creative mode's own inventory the
 client moves items by itself and the server never learns what is on the cursor, so neither click exists there.
+
+### Switched off
+
+With `ledgers` false, the ledgers that exist are neither read nor touched. `StorageIndex.withRule` leaves them out, and
+`Storage.isEmpty` doesn't count them, so a chest sorts exactly as it would with that slot empty. `ContainerContents`
+still keeps them apart from the contents, and that is what keeps golems from carrying them off meanwhile. No click
+opens or writes one, the grindstone gives no result for one, and the recipes are gone. Nothing is rewritten, so
+switching the setting on again brings everything back.
 
 The recipes are in the jar's data pack behind the condition `tally:ledgers`, which reads the setting. They change with
 `/reload`, not with `/tally reload`.

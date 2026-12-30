@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0+26.4 - not yet published
+## 1.1.0+26.4 - 2026-12-30
 
 - Copper ledgers: a book with eight copper ingots around it makes a list of up to 54 items. In a chest, golems bring
   what is on it, as if a sign on the chest named every one. Several in one chest add up, and with signs they make one
@@ -9,12 +9,15 @@
   you click come off it; nothing is used up. With the ledger on the cursor, left-clicking an item adds or removes it.
 - Items that aren't listed behave as before: a chest with only a ledger still takes more of what it holds.
 - A ledger whose name starts with `#`, given on an anvil, counts as a sign: `#spruce`, `#iron -#armor`.
-- A grindstone clears the list, and a crafting grid turns the ledger back into a book. Enchantments that an anvil put on
-  a ledger come off in the grindstone too.
+- A grindstone clears the list, and a crafting grid turns the ledger back into a book.
+- An anvil only names a ledger. It doesn't put a book's enchantments on one, and a ledger isn't used up for something
+  else.
 - Golems never carry ledgers off, out of copper chests neither.
 - `/tally info` says what the ledgers in a chest add, and that they say nothing in a copper chest. The sign helper
   counts them in.
 - Settings `ledgers`, `ledgerSize` and `ledgerQuickAdd`. Existing files aren't touched; without them the defaults apply.
+- With `ledgers` off, the ledgers that exist change nothing and stay as they are: a chest sorts as if the ledger weren't
+  in it, golems don't carry it, and it can't be edited or cleared. Switched on again, they count as before.
 - Beside Vanilla+ Features, which has clicks of its own for shulker boxes, each mod keeps to its own items.
 
 The idea is from [Copper Ledgers](https://modrinth.com/mod/copper_ledgers) by dmendio. No code or art was taken from it.

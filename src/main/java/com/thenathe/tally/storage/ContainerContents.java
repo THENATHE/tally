@@ -28,7 +28,8 @@ final class ContainerContents {
     final Set<Item> items = new HashSet<>();
     /**
      * Copper ledgers are what the chest says, not what it holds, and are in neither of the above. So golems have nothing
-     * to take where there is only a ledger, and a ledger attracts no other books.
+     * to take where there is only a ledger, and a ledger attracts no other books. That holds while ledgers are switched
+     * off as well, so that none is carried away meanwhile.
      */
     final List<Ledger> ledgers = new ArrayList<>();
     int emptySlots;
@@ -52,9 +53,5 @@ final class ContainerContents {
             contents.items.add(key.sortingItem());
         }
         return contents;
-    }
-
-    boolean isEmpty() {
-        return amounts.isEmpty() && ledgers.isEmpty();
     }
 }

@@ -314,7 +314,7 @@ public class LedgerScreenGameTests {
     }
 
     @GameTest(environment = "tally:ledger_anvil")
-    public void anAnvilNamesALedgerAndTheGrindstoneTakesEnchantmentsOffAgain(GameTestHelper helper) {
+    public void anAnvilOnlyNamesALedgerAndTheGrindstoneTakesEnchantmentsOff(GameTestHelper helper) {
         withPlayer(helper, (yard, player) -> {
             BlockPos block = yard.at(5, 0, 5);
             yard.level.setBlockAndUpdate(block, Blocks.ANVIL.defaultBlockState());
@@ -331,18 +331,25 @@ public class LedgerScreenGameTests {
             helper.assertTrue(yard.index().at(chest).accepts(Items.SPRUCE_PLANKS), "the name from the anvil is no rule");
             helper.assertFalse(yard.index().at(chest).accepts(Items.SPRUCE_LOG), "what the name leaves out goes in");
 
-            // The game lets any enchanted book take up another one's enchantments, and a ledger is one.
+            // To the game a ledger is an enchanted book, which would take up the enchantments of another one.
             ItemStack sharpness = new ItemStack(Items.ENCHANTED_BOOK);
             ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
             enchantments.set(yard.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SHARPNESS), 5);
             sharpness.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
             anvil.setCarried(ItemStack.EMPTY);
-            anvil.getSlot(0).set(named);
-            anvil.getSlot(1).set(sharpness);
-            click(player, AnvilMenu.RESULT_SLOT, LEFT, ContainerInput.PICKUP);
-            ItemStack enchanted = anvil.getCarried();
-            helper.assertTrue(Ledger.is(enchanted) && isEnchanted(enchanted), "the anvil no longer enchants a ledger: " + enchanted);
-            anvil.setCarried(ItemStack.EMPTY);
+            assertNoResult(helper, anvil, named, sharpness, "a ledger and an enchanted book");
+            assertNoResult(helper, anvil, sharpness, named, "an enchanted book and a ledger");
+            assertNoResult(helper, anvil, named, Ledger.blank(), "two ledgers");
+            assertNoResult(helper, anvil, new ItemStack(Items.IRON_SWORD), named, "a sword and a ledger");
+            anvil.getSlot(AnvilMenu.INPUT_SLOT).set(new ItemStack(Items.IRON_SWORD));
+            anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(sharpness);
+            helper.assertTrue(anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem().isEnchanted(), "an ordinary book no longer enchants a sword");
+            anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
+            anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(ItemStack.EMPTY);
+
+            // One that got enchantments before anvils refused can still be cleaned.
+            ItemStack enchanted = named.copy();
+            enchanted.set(DataComponents.STORED_ENCHANTMENTS, enchantments.toImmutable());
 
             yard.level.setBlockAndUpdate(block, Blocks.GRINDSTONE.defaultBlockState());
             GrindstoneMenu grindstone = new GrindstoneMenu(2, player.getInventory(), ContainerLevelAccess.create(yard.level, block));
@@ -362,10 +369,30 @@ public class LedgerScreenGameTests {
             grindstone.getSlot(0).set(onlyEnchanted);
             ItemStack plain = grindstone.getSlot(2).getItem();
             helper.assertTrue(Ledger.is(plain) && !isEnchanted(plain), "an enchanted ledger without a list becomes " + plain);
+
+            TallyConfig config = TallyConfig.get();
+            config.ledgers = false;
+            Yard.use(helper, config);
+            helper.assertFalse(grindstone.getSlot(0).mayPlace(TestLedgers.listing(Items.DIRT)), "a ledger goes in while ledgers are off");
+            for (ItemStack ledger : List.of(TestLedgers.listing(Items.DIRT), enchanted)) {
+                grindstone.getSlot(0).set(ledger.copy());
+                helper.assertTrue(grindstone.getSlot(2).getItem().isEmpty(), "the grindstone changes a ledger while ledgers are off");
+            }
             grindstone.getSlot(0).set(ItemStack.EMPTY);
             player.containerMenu = player.inventoryMenu;
             helper.succeed();
         });
+    }
+
+    /** With a new name typed in as well, which is what lets the game use up a book that adds nothing. */
+    private static void assertNoResult(GameTestHelper helper, AnvilMenu anvil, ItemStack first, ItemStack second, String what) {
+        anvil.getSlot(AnvilMenu.INPUT_SLOT).set(first.copy());
+        anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(second.copy());
+        anvil.setItemName("Another name for " + what);
+        ItemStack result = anvil.getSlot(AnvilMenu.RESULT_SLOT).getItem();
+        helper.assertTrue(result.isEmpty() && anvil.getCost() == 0, "the anvil makes " + result + " of " + what);
+        anvil.getSlot(AnvilMenu.INPUT_SLOT).set(ItemStack.EMPTY);
+        anvil.getSlot(AnvilMenu.ADDITIONAL_SLOT).set(ItemStack.EMPTY);
     }
 
     private static boolean isEnchanted(ItemStack stack) {

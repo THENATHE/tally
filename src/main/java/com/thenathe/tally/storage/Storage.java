@@ -111,7 +111,13 @@ public final class Storage {
     }
 
     public boolean isEmpty() {
-        return first.contents().isEmpty() && (second == null || second.contents().isEmpty());
+        return holdsNothing(first) && (second == null || holdsNothing(second));
+    }
+
+    /** A ledger keeps a chest from being an empty one, but only while ledgers count. Switched off, they change nothing. */
+    private static boolean holdsNothing(StorageCell cell) {
+        ContainerContents contents = cell.contents();
+        return contents.amounts.isEmpty() && (contents.ledgers.isEmpty() || !TallyConfig.get().ledgers);
     }
 
     public int count(StackKey stack) {
