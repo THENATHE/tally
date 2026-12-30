@@ -523,8 +523,8 @@ Good to know:
 - In an ender chest or an opened shulker box a right-click picks the ledger up. A ledger in a shulker box in a chest
   doesn't count for that chest.
 - With Vanilla+ Features on the server, opening shulker boxes and ledgers from the inventory work side by side.
-- To the game a ledger is an enchanted book: a chiseled bookshelf takes it, and an anvil can put another book's
-  enchantments on it. They do nothing there, and a grindstone takes them off again.
+- To the game a ledger is an enchanted book, so a chiseled bookshelf takes it. An anvil only names it and puts no
+  enchantments on it.
 - Without Tally a ledger is a book that does nothing, and its list stays on it.
 
 The idea is from [Copper Ledgers](https://modrinth.com/mod/copper_ledgers) by dmendio. No code or art was taken from it,
@@ -576,7 +576,7 @@ log says which one it is. A file that can't be read at all is left as it is.
 | `settleTicks` | `40` | How long a copper chest has to be undisturbed before golems take part of a stack, so they don't run for every single item from a hopper. Full stacks go at once. |
 | `barrels` | `SIGNED` | Barrels golems put into: `SIGNED` (only with a rule, on a sign or in a ledger), `ALL` or `NONE`. |
 | `signRules` | `true` | Whether signs count at all. Ledgers work either way. |
-| `ledgers` | `true` | Whether copper ledgers count and can be made. The recipe follows at the next `/reload`. |
+| `ledgers` | `true` | Whether copper ledgers count and can be made and edited. While it is off, existing ledgers change nothing and stay as they are. The recipe follows at the next `/reload`. |
 | `ledgerSize` | `54` | How many items fit on one ledger (1 to 54). |
 | `ledgerQuickAdd` | `true` | Adding and removing items with the ledger on the cursor. |
 | `signFeedback` | `true` | The line above the hotbar after editing a sign. |
@@ -621,8 +621,9 @@ alias of the same name changes one:
 - If a golem holds something that no longer has a place to go, it brings it back to a copper chest.
 - The higher speed applies to every copper golem while Tally is on, and is never saved with it.
 - Chests in chunks that aren't loaded aren't part of the memory.
-- With `ledgers` off, golems neither read ledgers nor carry them. With `enabled` off they are the game's own golems, to
-  which a ledger is a book like any other. Its list stays on it either way.
+- With `ledgers` off, the ledgers that exist change nothing and are left as they are: a chest sorts as if the ledger
+  weren't in it, golems don't carry it, and it can't be edited or cleared. Set it back to `true` and they count as
+  before. With `enabled` off, golems are the game's own, to which a ledger is a book like any other.
 
 ## How it behaves (not an issue)
 
@@ -641,13 +642,13 @@ alias of the same name changes one:
 Version 1.1.0+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
 - 109 unit tests of the rule language, groups, ledgers, the order of chests, settings and sign colours;
-- 80 game tests with real golems, chests, signs and ledgers, also with Lithium 0.27.1 and on Minecraft 26.4.1. One
+- 81 game tests with real golems, chests, signs and ledgers, also with Lithium 0.27.1 and on Minecraft 26.4.1. One
   sends every kind of click to every slot of a ledger's screen without an item moving, another names a ledger at an
-  anvil, enchants it and grinds it clean;
+  anvil and finds that the anvil does nothing else with it, and a third runs a golem with `ledgers` off;
 - an unmodded client on a dedicated server: crafting, filling, using and clearing ledgers, also beside Vanilla+
   Features 1.3.3;
 - scripted clients with Tally on that server (12 checks) and in single player (5 checks). These client runs were made
-  before the last three fixes and not repeated;
+  before the last fixes and not repeated;
 - a world with ledgers opened without Tally and again with it: nothing lost;
 - a settings file from before 1.1.0: not changed.
 
