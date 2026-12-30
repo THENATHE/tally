@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0+26.4 - not yet published
+
+- Copper ledgers: a book with eight copper ingots around it makes a list of up to 54 items. In a chest, golems bring
+  what is on it, as if a sign on the chest named every one. Several in one chest add up, and with signs they make one
+  rule, exclusions included. Unmodded clients can do all of it.
+- Right-click a ledger to edit it, in your hand, in your inventory or in a chest. Items you click go on the list, entries
+  you click come off it; nothing is used up. With the ledger on the cursor, left-clicking an item adds or removes it.
+- Items that aren't listed behave as before: a chest with only a ledger still takes more of what it holds.
+- A ledger whose name starts with `#`, given on an anvil, counts as a sign: `#spruce`, `#iron -#armor`.
+- A grindstone clears the list, and a crafting grid turns the ledger back into a book.
+- Golems never carry ledgers off, out of copper chests neither.
+- `/tally info` says what the ledgers in a chest add, and the sign helper counts them in.
+- Settings `ledgers`, `ledgerSize` and `ledgerQuickAdd`. Existing files aren't touched; without them the defaults apply.
+- Beside Vanilla+ Features, which has clicks of its own for shulker boxes, each mod keeps to its own items.
+
+The idea is from [Copper Ledgers](https://modrinth.com/mod/copper_ledgers) by dmendio. No code or art was taken from it.
+
 ## 1.0.0+26.4 - 2026-12-23
 
 - `m:` is short for `minecraft:` on signs, in aliases and in `/tally groups`: `#m:planks`, `m:stone`, `-#m:logs`. It

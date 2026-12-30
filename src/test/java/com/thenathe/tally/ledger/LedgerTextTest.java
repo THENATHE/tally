@@ -24,13 +24,13 @@ class LedgerTextTest {
 
     @Test
     void namesTheItems() {
-        assertEquals(List.of("Golems bring to the chest it is in:", "Iron Ingot, Potion, gone:thing", "Right-click to edit the list"),
+        assertEquals(List.of("Golems bring to its chest:", "Iron Ingot, Potion, ", "gone:thing", "Right-click to edit the list"),
                 description(List.of("minecraft:iron_ingot", "minecraft:potion", "gone:thing")));
     }
 
     @Test
     void theHintAboutTheCursorGoesWithTheSetting() {
-        assertEquals(LedgerText.description(List.of(), false).size() + 1, LedgerText.description(List.of(), true).size());
+        assertEquals(LedgerText.description(List.of(), false).size() + 2, LedgerText.description(List.of(), true).size());
     }
 
     @Test
@@ -38,8 +38,8 @@ class LedgerTextTest {
         List<String> longNames = BuiltInRegistries.ITEM.stream().map(Ledger::idOf).filter(id -> id.length() > 32).limit(Ledger.MAX_ITEMS).toList();
         assertEquals(Ledger.MAX_ITEMS, longNames.size());
         List<String> lines = description(longNames);
-        assertTrue(lines.size() <= 21, "too tall for a small window: " + lines.size());
-        assertTrue(lines.stream().allMatch(line -> line.length() <= 60), lines.toString());
+        assertTrue(lines.size() <= 17, "too tall for a small window: " + lines.size());
+        assertTrue(lines.stream().allMatch(line -> line.length() <= 50), lines.toString());
 
         int named = lines.subList(1, lines.size() - 2).stream().mapToInt(line -> line.replaceAll(", $", "").split(", ").length).sum();
         assertEquals("+" + (Ledger.MAX_ITEMS - named) + " more", lines.get(lines.size() - 2));

@@ -1,0 +1,18 @@
+gamerule minecraft:advance_time false
+time set 6000
+fill -10 -60 -4 14 -52 14 minecraft:air
+kill @e[type=minecraft:copper_golem]
+kill @e[type=minecraft:item]
+setblock 0 -60 3 minecraft:crafting_table
+setblock 3 -60 3 minecraft:chest[facing=north]{Items:[{Slot:0b,id:"minecraft:stone",count:5},{Slot:1b,id:"minecraft:bread",count:3}]}
+setblock 6 -60 3 minecraft:grindstone[face=floor,facing=north]
+setblock -3 -60 3 minecraft:copper_chest[facing=north]{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:40},{Slot:1b,id:"minecraft:dirt",count:12},{Slot:2b,id:"minecraft:stone",count:9}]}
+gamemode survival TlOwner
+clear TlOwner
+give TlOwner minecraft:copper_ingot 8
+give TlOwner minecraft:book 1
+give TlOwner minecraft:iron_ingot 7
+give TlOwner minecraft:gold_ingot 3
+give TlOwner minecraft:potion[minecraft:potion_contents="minecraft:healing"] 1
+give TlOwner minecraft:shulker_box 1
+tp TlOwner 0.5 -60 1.2 0 40

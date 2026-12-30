@@ -9,10 +9,10 @@ import net.minecraft.world.item.Item;
 
 /** What a ledger says about itself, in its tooltip and in {@code /tally info}. Item names go out as translation keys, so players read them in their language. */
 public final class LedgerText {
-    /** The game doesn't break lines in a tooltip. */
-    private static final int LINE_WIDTH = 46;
-    /** Enough for 54 names of ordinary length, and still on the screen of a small window. */
-    private static final int LINES_OF_NAMES = 18;
+    /** In characters. The game breaks the lines of a tooltip at 170 pixels over a slot, and not at all in chat. */
+    private static final int LINE_WIDTH = 28;
+    /** What fits on the screen of a small window. */
+    private static final int LINES_OF_NAMES = 14;
 
     private LedgerText() {
     }
@@ -20,15 +20,17 @@ public final class LedgerText {
     static List<Component> description(List<String> items, boolean quickAdd) {
         List<Component> lines = new ArrayList<>();
         if (items.isEmpty()) {
-            lines.add(line("Lists nothing yet. In a chest, it tells", ChatFormatting.GRAY));
-            lines.add(line("copper golems what to bring there.", ChatFormatting.GRAY));
+            lines.add(line("Nothing on the list yet.", ChatFormatting.GRAY));
+            lines.add(line("Put it in a chest and copper", ChatFormatting.GRAY));
+            lines.add(line("golems bring what it lists.", ChatFormatting.GRAY));
         } else {
-            lines.add(line("Golems bring to the chest it is in:", ChatFormatting.GRAY));
+            lines.add(line("Golems bring to its chest:", ChatFormatting.GRAY));
             lines.addAll(names(items));
         }
         lines.add(line("Right-click to edit the list", ChatFormatting.DARK_GRAY));
         if (quickAdd) {
-            lines.add(line("On the cursor: left-click items to add or remove", ChatFormatting.DARK_GRAY));
+            lines.add(line("On the cursor: left-click an", ChatFormatting.DARK_GRAY));
+            lines.add(line("item to add or remove it", ChatFormatting.DARK_GRAY));
         }
         return lines;
     }

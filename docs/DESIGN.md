@@ -120,7 +120,7 @@ nearer, and last by position (y, z, x). The last one matters only for equal dist
 map would decide, which can change with a restart.
 
 `DestinationRanking` holds the order between signed and unsigned chests: `EXACT` signs, unsigned chests that hold the
-item, all other signs in the order of the table, empty unsigned chests.
+item, all other signs in the order of the table, empty unsigned chests. A ledger's list is `EXACT` too, see below.
 
 `ItemVocabulary` keeps the items of every word and tag as bits, so combining them costs next to nothing, and the
 compiler works out each distinct rule of a sign once. That matters because a modified client can put hundreds of rules
@@ -187,6 +187,66 @@ What a group holds is worked out once, when the rules are built; all of them tog
 group is read as quickly as one with words. The server sends the groups to the helper with its aliases, about 33 KB once
 per player with Tally, so both agree even if their versions differ.
 
+## Ledgers
+
+### The item
+
+A ledger is an enchanted book without enchantments, marked by the compound `tally:ledger` in `minecraft:custom_data`,
+which also holds the list as item ids. Name, green cover and description are components of the item. Clients need
+nothing to show it, and without Tally it stays what it is, a harmless book in the save.
+
+The item had to be one that nothing else acts on. Using an enchanted book does nothing on the client or the server, it
+doesn't stack, no recipe takes it and no villager buys it. The others were worse:
+
+- A plain book is an ingredient of bookshelves and more, and librarians buy it.
+- A bundle would show icons, but only of real contents. The game hands those out on a right-click, also after the mod is
+  gone, which would be free items.
+- Writable and written books open their own screens on the client, and using a knowledge book uses it up.
+
+An entry is a kind of item, like everything chests are matched by (`StackKey.sortingItem`): one potion stands for all.
+Ids stay on the list when their mod is gone, and `/tally info` names them.
+
+### What it means
+
+`StorageIndex.withRule` turns the list into lines of ids and compiles them with the signs of the chest. That makes a
+listed item `EXACT`, lets exclusions work and adds ledgers up without any rule of its own. `RuleBook` remembers the
+result by its text, so a list is read once until it changes. A chest whose rule comes only from lists isn't closed:
+`Storage.takesOnlyByRule` is false, and what it holds already still goes in. A sign closes it as always, and so does a
+ledger whose custom name starts with `#`, which is read as a line of a sign. Other names are labels.
+
+`ContainerContents` keeps ledgers apart from the contents. So golems never see one as something to take, a ledger
+attracts no other books, and a chest with one isn't empty. A ledger that somebody puts in a golem's hand goes to a copper
+chest. Nothing looks for ledgers: they are found when a changed chest is read anyway, at the cost of one comparison a
+stack.
+
+### Why no items are lost
+
+`LedgerMenu` is a chest screen to the client and nothing of the kind on the server. `clicked` is the one way a client can
+act on a menu, and this one never calls the game's. It takes the slot from the click, changes the text on the ledger and
+is done, so no click, however made up, moves anything. The entries are pictures that no code takes out. The client has
+guessed otherwise and moved the item on its side; the game compares after every click and sends back what differs. The
+offhand has no slot on that screen, so it is sent by hand.
+
+The ledger is known by the stack object, not by its slot. If it leaves its container, the screen closes and nothing is
+written. A removed entry leaves a gap until the screen is opened again, or the second half of a double-click would remove
+the next one. `LedgerScreenGameTests` sends every kind of click with every button to every slot and compares the
+inventory.
+
+The clicks outside that screen are in `LedgerClicks`, before the game acts on them: right with an empty cursor on a
+ledger opens it, left with a ledger on the cursor writes. Ledgers open in place only in the player's inventory and in
+blocks, since the container of another mod may be a copy where writing is lost. In creative mode's own inventory the
+client moves items by itself and the server never learns what is on the cursor, so neither click exists there.
+
+The recipes are in the jar's data pack behind the condition `tally:ledgers`, which reads the setting. They change with
+`/reload`, not with `/tally reload`.
+
+### Vanilla+ Features
+
+It opens shulker boxes and ender chests from a slot, with the same right-click. The two never want the same one, and
+Tally's hooks have the lower priority, so what the other mod takes never reaches them. Tally asks for nothing and doesn't
+look whether the mod is there. [FOR-VANILLA-PLUS-FEATURES.md](FOR-VANILLA-PLUS-FEATURES.md) says what the other side
+could add.
+
 ## Sign colours
 
 Lines are coloured in the packet, not in the sign. `SignBlockEntityMixin` changes what `getUpdateTag` returns, which is
@@ -207,7 +267,7 @@ Whether a golem is in range is not shown on the sign: golems wander, and the col
 
 The server sends its aliases, groups and ignored words to clients that say they understand the payload, and the client
 runs the same `RuleBook` on them. When the screen opens the client asks for the signs of nearby chests; the server
-answers only for a sign within reach and at most twice a second. A vanilla client is never sent any of it, and without
+answers only for a sign within reach and at most twice a second, and adds what the ledgers in the sign's own chest say. A vanilla client is never sent any of it, and without
 the server's settings the helper never appears.
 
 ## Two decisions kept in one place
@@ -220,8 +280,10 @@ the server's settings the helper never appears.
 
 ## Tests
 
-- `./gradlew test`: the rule language, groups, namespaces, completions, destination order, settings and sign colours.
+- `./gradlew test`: the rule language, groups, namespaces, completions, destination order, settings, sign colours and
+  the lists of ledgers.
 - `./gradlew runGameTest`: real golems and signs on a test server. `MishapGameTests` holds what goes wrong midway,
   `PaceGameTests` speed and the length of visits, `RobustnessGameTests` failing chests, budgets and a crowded hall.
+  `LedgerSortingGameTests` is what golems make of ledgers, `LedgerScreenGameTests` the clicks and packets of a client.
 - `qa/`: `run_server.py` and `run_client.py` run a server and either an unmodded client (`--vanilla`) or one with the
   driver in `src/clientqa`, always on a virtual display.

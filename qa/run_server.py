@@ -1,9 +1,11 @@
 """Run a local Fabric 26.4 server with Tally for QA, in the foreground, as its own supervisor.
 
 Usage: python3 -I qa/run_server.py <label> [--port N] [--fresh] [--mod-jar PATH] [--without-tally]
+                                [--also PATH ...]
 
 The server lives in qa/servers/<label> (git-ignored): offline mode on 127.0.0.1, a flat world, TlOwner as an
-operator. --without-tally starts it with Fabric API alone. Console commands: append lines to console-command.txt in that folder;
+operator. --without-tally starts it with Fabric API alone, --also adds
+the jar of another mod. Console commands: append lines to console-command.txt in that folder;
 "stop" stops the server. Since 26.4 the console refuses commands until start-up has finished, so lines are held
 until "Done (". The JVM runs under choom -n 500 so the kernel picks it first if memory runs out.
 Linux only; needs Java 25 from JAVA_HOME or the PATH, and a build first, which fills the Gradle caches it reads.
@@ -33,6 +35,7 @@ parser.add_argument("--port", type=int, default=25594)
 parser.add_argument("--fresh", action="store_true", help="delete the world and the mod's settings first")
 parser.add_argument("--mod-jar", default=str(PROJECT / f"build/libs/tally-{VERSION}.jar"))
 parser.add_argument("--without-tally", action="store_true", help="a server that doesn't have the mod")
+parser.add_argument("--also", action="append", default=[], metavar="PATH", help="another mod to run beside it")
 args = parser.parse_args()
 
 run = QA / "servers" / args.label
@@ -74,6 +77,7 @@ mods.mkdir()
 server_mods = [artifact("net.fabricmc.fabric-api", "fabric-api", "0.169.2+26.4")]
 if not args.without_tally:
     server_mods.append(Path(args.mod_jar))
+server_mods += map(Path, args.also)
 for source in server_mods:
     shutil.copy2(source, mods / source.name)
 mod_audit = [{"file": jar.name, "sha256": hashlib.sha256(jar.read_bytes()).hexdigest()} for jar in sorted(mods.glob("*.jar"))]

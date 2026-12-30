@@ -27,12 +27,17 @@
       "minecraft:enchantment_glint_override": false,
       "minecraft:lore": [
         {
-          "text": "Lists nothing yet. In a chest, it tells",
+          "text": "Nothing on the list yet.",
           "color": "gray",
           "italic": false
         },
         {
-          "text": "copper golems what to bring there.",
+          "text": "Put it in a chest and copper",
+          "color": "gray",
+          "italic": false
+        },
+        {
+          "text": "golems bring what it lists.",
           "color": "gray",
           "italic": false
         },
@@ -42,7 +47,12 @@
           "italic": false
         },
         {
-          "text": "On the cursor: left-click items to add or remove",
+          "text": "On the cursor: left-click an",
+          "color": "dark_gray",
+          "italic": false
+        },
+        {
+          "text": "item to add or remove it",
           "color": "dark_gray",
           "italic": false
         }

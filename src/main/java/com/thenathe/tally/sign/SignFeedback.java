@@ -39,7 +39,7 @@ public final class SignFeedback {
 
     /**
      * @param signRule  what this sign says
-     * @param chestRule what all signs on the chest say together, or null if none of them is a rule
+     * @param chestRule what all signs on the chest and the ledgers in it say together, or null if nothing of that is a rule
      */
     private static Component message(ChestRule<Item> signRule, ChestRule<Item> chestRule) {
         List<String> notUnderstood = new ArrayList<>();
