@@ -45,6 +45,14 @@ class LedgerRulesTest {
     }
 
     @Test
+    void anIdLongerThanALineIsLeftOut() {
+        String endless = "gone:" + "x".repeat(RuleCompiler.MAX_LINE_LENGTH);
+        List<String> lines = new Ledger(List.of("minecraft:dirt", endless, "minecraft:stick"), "").listLines();
+        assertTrue(lines.stream().allMatch(line -> line.length() <= RuleCompiler.MAX_LINE_LENGTH), lines.toString());
+        assertEquals(Set.of("dirt", "stick"), COMPILER.compile(lines).accepted().keySet());
+    }
+
+    @Test
     void anIdThatEndsWithAnUnderscoreStaysApart() {
         String[] ids = new String[12];
         for (int index = 0; index < 11; index++) {

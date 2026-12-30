@@ -209,7 +209,8 @@ either. The grindstone pays experience for the enchantments of what goes in, so 
 list. Left on, every clearing would pay for them again.
 
 An entry is a kind of item, like everything chests are matched by (`StackKey.sortingItem`): one potion stands for all.
-Ids stay on the list when their mod is gone, and `/tally info` names them.
+Ids stay on the list when their mod is gone, and `/tally info` names them. An id longer than a line of a sign may be,
+which only a command or a made-up client can write, stays on the list too and is left out of the rule.
 
 ### What it means
 

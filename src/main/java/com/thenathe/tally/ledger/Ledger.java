@@ -145,7 +145,8 @@ public record Ledger(List<String> items, String rule) {
         List<String> lines = new ArrayList<>();
         StringBuilder line = new StringBuilder();
         for (String id : items) {
-            if (Identifier.tryParse(id) == null) {
+            // An id longer than a line is none that a sign could name, and no item of the game comes near it.
+            if (Identifier.tryParse(id) == null || id.length() >= RuleCompiler.MAX_LINE_LENGTH) {
                 continue;
             }
             if (line.length() + id.length() + 1 > RuleCompiler.MAX_LINE_LENGTH) {
