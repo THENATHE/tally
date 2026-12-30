@@ -63,6 +63,10 @@ the screen doesn't call. **Please keep it that way.** The shulker boxes among th
 There is no dependency either way and no version to check. Without Tally no screen has that class name, and all of this
 does nothing.
 
+It was compiled against the sources of 1.3.3+26.4 for Java 25, without warnings, and points 1 to 4 below were gone through
+with an unmodded client on a server with Tally 1.1.0+26.4 and the 1.3.3+26.4 jar with these classes put in. What the
+section above says about today was seen the same way with the unchanged jar.
+
 ### 1. New class `com.thenathe.vanillaplus.portable.TallyLedgers`
 
 ```java

@@ -11,7 +11,7 @@ import sys
 import time
 
 # Keys whose name isn't the character on them, on an American keyboard.
-PLAIN = {" ": "space", "-": "minus"}
+PLAIN = {" ": "space", "-": "minus", "/": "slash"}
 WITH_SHIFT = {"_": "minus", "#": "3", ":": "semicolon"}
 
 display_name, *actions = sys.argv[1:]
