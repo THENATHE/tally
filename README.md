@@ -3,7 +3,8 @@
 # Tally
 
 Copper golems that know what is in every chest around them, for Minecraft 26.4 (Fabric). They share one memory of the
-chests in their area, walk straight to the right one with a whole stack, and follow rules you write on signs.
+chests in their area, walk straight to the right one with a whole stack, and follow rules you write on signs or keep
+in a ledger.
 
 Only the server needs Tally. Players join with an unmodded game and see all of it, and it works the same in single
 player. Installed on a client too, it adds a helper for writing the signs.
@@ -24,8 +25,9 @@ time. With Tally:
   opens; when something new arrives, they know.
 - **Signs decide.** Write `Spruce Logs` on a sign on a chest and that is what it gets, even while it is empty.
 - **Signs answer.** Lines the golems act on turn green, lines they don't understand turn red.
+- **Or ledgers decide.** Put a [copper ledger](#copper-ledgers) in a chest and golems bring what is on its list.
 
-It adds no blocks, items or resource pack.
+It adds no blocks and no resource pack. Its one item, the copper ledger, is an ordinary book to an unmodded game.
 
 ## Requirements
 
@@ -47,20 +49,21 @@ anything. Whoever wants the [sign helper](#the-sign-helper-optional) puts the sa
 4. Bring a copper golem and fill the copper chest.
 
 Chests without a sign work too: they get more of what they already hold, and an empty one takes whatever has no better
-place.
+place. If you would sooner click items than write them, use a [copper ledger](#copper-ledgers).
 
 ## How sorting works
 
-Golems take from copper chests, as in the unmodded game, and put into chests, trapped chests and barrels with a sign.
-Each item goes to the first of these with room:
+Golems take from copper chests, as in the unmodded game, and put into chests, trapped chests and barrels with a sign or
+a ledger. Each item goes to the first of these with room:
 
-1. a chest whose sign names exactly that item;
+1. a chest whose sign or ledger names exactly that item;
 2. a chest without a rule that already holds the item;
 3. a chest whose sign fits the item by words, a tag or a group, the most specific sign first;
 4. a `#Dump` chest, then a `*` chest;
 5. an empty chest without a rule.
 
-A signed chest never gets anything its sign doesn't ask for. When a chest is full, items go to the next in line.
+A signed chest never gets anything its sign doesn't ask for, unless a ledger in it does. A chest with only a ledger
+also gets more of what it already holds. When a chest is full, items go to the next in line.
 Between equals, a chest that already has the item wins, then the nearest.
 
 ## Signs
@@ -485,6 +488,46 @@ with rules it adds nothing to them. Colours are only shown, never stored: the si
 and looks as written again once it is no rule. While a line is coloured its dye doesn't show. Whoever edits the sign
 also gets one line above the hotbar saying what golems will put there.
 
+## Copper ledgers
+
+![A copper ledger in a chest, with its list in the tooltip](docs/images/ledger.png)
+
+A copper ledger is a list of items that lies in a chest. Golems bring what is on it, as if a sign on the chest named
+every one. Use ledgers instead of signs or together with them; an unmodded client can do all of it.
+
+**Make one** from a book with eight copper ingots around it.
+
+**Fill it.** Right-click with the ledger in your hand, or on it in your inventory or in a chest. Click items in your
+inventory to put them on the list, click entries to take them off. Nothing is used up, and up to 54 items fit.
+
+**Or without opening it:** take the ledger on the cursor and left-click items in any inventory or chest. Each click
+adds the item or takes it off. A right-click swaps the two as usual.
+
+**Put it in a chest,** trapped chest or barrel:
+
+- Several ledgers in one chest add up, in both halves of a double chest too.
+- With signs on the chest they make one rule. What a sign leaves out (`-#armor`) counts for the list as well.
+- With only a ledger, the chest still gets more of what it already holds, but it no longer counts as an empty chest.
+- Golems never carry ledgers off.
+
+**Name it on an anvil** with a `#` in front and the name counts as a sign: `#spruce`, `#iron -#armor`. Any other name is
+just a label.
+
+**Clear it** in a grindstone, or put it in a crafting grid to get the book back. The copper is not returned.
+
+Good to know:
+
+- An entry stands for the kind of item: a potion means all potions, an enchanted book all enchanted books.
+- In creative mode's own inventory a ledger can only be moved, because the game doesn't tell the server about clicks
+  there. It opens in your hand and in the screen of a chest.
+- In an ender chest or an opened shulker box a right-click picks the ledger up. A ledger in a shulker box in a chest
+  doesn't count for that chest.
+- With Vanilla+ Features on the server, opening shulker boxes and ledgers from the inventory work side by side.
+- Without Tally a ledger is a book that does nothing, and its list stays on it.
+
+The idea is from [Copper Ledgers](https://modrinth.com/mod/copper_ledgers) by dmendio. No code or art was taken from it,
+and the two mods don't know each other's ledgers.
+
 ## The sign helper (optional)
 
 ![The sign edit screen with the helper's preview and suggestions](docs/images/sign-helper.png)
@@ -492,7 +535,8 @@ also gets one line above the hotbar saying what golems will put there.
 With Tally on the client as well, the edit screen of a sign on a chest golems sort into also shows:
 
 - suggestions for the line you are typing (Tab or click takes one), with how many items each would match;
-- what golems make of each line, with item icons, and what the whole chest would accept, other signs included;
+- what golems make of each line, with item icons, and what the whole chest would accept, other signs and ledgers
+  included;
 - which of those items would go to a more exact chest nearby first;
 - how much room is left on the line, since the game ignores typing past the edge without saying so;
 - a short list of the rules, and a button that turns the helper off (kept in `config/tally-client.json`).
@@ -506,8 +550,8 @@ edited as usual.
 
 For operators:
 
-- `/tally info`: what the golems know about the chest you are looking at, what its signs mean, how many golems are in
-  range, and why they leave it alone if they do.
+- `/tally info`: what the golems know about the chest you are looking at, what its signs mean and its ledgers add, how
+  many golems are in range, and why they leave it alone if they do.
 - `/tally groups`: all groups for signs. With a name behind it, what is in that group or item tag, or in a name made of
   two such as `iron_tools`. `/tally groups m:copper` shows the tag.
 - `/tally reload`: reads `config/tally.json` again. `/reload` does too.
@@ -527,8 +571,11 @@ log says which one it is. A file that can't be read at all is left as it is.
 | `carryAmount` | `0` | Items per trip; 0 is a full stack. |
 | `reachHeight` | `4` | How many chests high a golem reaches (1 to 8). |
 | `settleTicks` | `40` | How long a copper chest has to be undisturbed before golems take part of a stack, so they don't run for every single item from a hopper. Full stacks go at once. |
-| `barrels` | `SIGNED` | Barrels golems put into: `SIGNED` (only with a rule), `ALL` or `NONE`. |
-| `signRules` | `true` | Whether signs count at all. |
+| `barrels` | `SIGNED` | Barrels golems put into: `SIGNED` (only with a rule, on a sign or in a ledger), `ALL` or `NONE`. |
+| `signRules` | `true` | Whether signs count at all. Ledgers work either way. |
+| `ledgers` | `true` | Whether copper ledgers count and can be made. The recipe follows at the next `/reload`. |
+| `ledgerSize` | `54` | How many items fit on one ledger (1 to 54). |
+| `ledgerQuickAdd` | `true` | Adding and removing items with the ledger on the cursor. |
 | `signFeedback` | `true` | The line above the hotbar after editing a sign. |
 | `signColors` | `true` | Coloured lines. |
 | `workingColor`, `notUnderstoodColor` | `#005A10`, `#9E0000` | The colours on pale wood (oak, birch, cherry, pale oak, bamboo). |
@@ -571,6 +618,7 @@ alias of the same name changes one:
 - If a golem holds something that no longer has a place to go, it brings it back to a copper chest.
 - The higher speed applies to every copper golem while Tally is on, and is never saved with it.
 - Chests in chunks that aren't loaded aren't part of the memory.
+- With `enabled` or `ledgers` off, a ledger is a book like any other to golems. Its list stays on it.
 
 ## How it behaves (not an issue)
 
@@ -586,21 +634,24 @@ alias of the same name changes one:
 
 ## Testing
 
-Version 1.0.0+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
+Version 1.1.0+26.4 was tested with Minecraft 26.4, Fabric Loader 0.20.1 and Fabric API 0.169.2+26.4:
 
-- 93 unit tests of the rule language, the groups with the game's real items and tags, namespaces, signs of several
-  lines, the order of chests, settings and sign colours;
-- 62 game tests with real golems, chests and signs on a test server, also with Lithium 0.27.1 and on Minecraft 26.4.1;
-- an unmodded client on a dedicated server with Tally: sorting, sign colours, writing a sign with `m:`, `/tally groups`;
-- scripted clients with Tally: 31 checks of the sign helper and the sign colours on that server, a server without Tally,
-  and single player;
-- a settings file from 0.1.3 with an alias of its own: read with the same values and not changed.
+- 108 unit tests of the rule language, groups, ledgers, the order of chests, settings and sign colours;
+- 79 game tests with real golems, chests, signs and ledgers, one of which sends every kind of click to every slot of a
+  ledger's screen without an item moving;
+- an unmodded client on a dedicated server: crafting, filling, using and clearing ledgers, also beside Vanilla+
+  Features 1.3.3;
+- scripted clients with Tally on that server (12 checks) and in single player (5 checks);
+- a world with ledgers opened without Tally and again with it: nothing lost;
+- a settings file from before 1.1.0: not changed.
+
+Lithium 0.27.1 and Minecraft 26.4.1 were tested with 1.0.0 and not again since.
 
 The server load was measured with 0.1.3 and not again since: 40 golems among 600 chests with items coming in all the
 time took 0.7 ms of each tick on a desktop computer, and unmodded golems in the same place 2.1 ms.
 
-Not tested: sounds, long play, taking the mod out of a world, other mods beside it apart from Lithium, and proxy
-servers.
+Not tested: sounds, long play, naming a ledger at a real anvil (a game test does it), other mods beside it apart from
+Lithium and Vanilla+ Features, and proxy servers.
 
 ## Building from source
 
